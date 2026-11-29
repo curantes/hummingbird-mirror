@@ -121,7 +121,7 @@ images:
   - name: valkey
     source: registry.access.redhat.com/hi/valkey:9.2@sha256:5a5563ad608779f82227b1ebb3992464c1f5042296c35d51f66ce245eae7b9df
   - name: valkey
-    source: registry.access.redhat.com/hi/valkey:9.2-builder@sha256:827775acad12ffe8fd849e5f2b427ea5eb61b8fc476b84a8e0c5016df3b68195
+    source: registry.access.redhat.com/hi/valkey:9.2-builder@sha256:e3a2c741daff0e6f60638d9487f187ac97971356accaf1d00910f3fd892b5b58
 
   # --- Developer Tools ---
   - name: curl
