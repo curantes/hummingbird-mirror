@@ -15,7 +15,7 @@ env:
   # renovate: datasource=github-releases depName=koalaman/shellcheck
   SHELLCHECK_VERSION: v0.11.0
   # renovate: datasource=github-releases depName=zizmorcore/zizmor
-  ZIZMOR_VERSION: v1.32.0
+  ZIZMOR_VERSION: v1.33.1
 
 jobs:
   lint:
