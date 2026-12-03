@@ -60,7 +60,7 @@ images:
   - name: php
     source: registry.access.redhat.com/hi/php:8.5@sha256:6316b842b85031642b4366c74845ec28d1f91484338e4bde2ff63bf3005f196d
   - name: php
-    source: registry.access.redhat.com/hi/php:8.5-builder@sha256:b6c8cac2914aae50f92464c4a6863b94572061fb25eee2cdd6cb30d3a20d99a9
+    source: registry.access.redhat.com/hi/php:8.5-builder@sha256:83a81afe4da8a4d8ededf69d42da757142cbeae9c0b277d0564f8f7c92600bb9
   - name: php
     source: registry.access.redhat.com/hi/php:8.5-fpm@sha256:d2392cfd247afb9fcbb1463e0cb60478774e9cddd9f8371218207fb018b5090e
   - name: php
