@@ -136,7 +136,7 @@ images:
 
   # --- Messaging ---
   - name: rabbitmq
-    source: registry.access.redhat.com/hi/rabbitmq:4.3@sha256:d7b572a7860a01ee7854443377d1c034b8af9354c0a9b58a15a985e07fc66466
+    source: registry.access.redhat.com/hi/rabbitmq:4.3@sha256:a07e9891eb9f678f5a6bfcd88bc8469e2a45fee1a692bfaa58414c5cfa7a0ca6
   - name: rabbitmq
     source: registry.access.redhat.com/hi/rabbitmq:4.3-builder@sha256:c85626771487f527e57db443752ed7d92fe3cc8288504e0a45696cbcb263afc7
 
