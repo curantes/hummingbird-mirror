@@ -90,7 +90,7 @@ images:
   - name: rust
     source: registry.access.redhat.com/hi/rust:1@sha256:670bf4053b9cb4e7225ef52036710ad57bfbbc481487fdb28681c97f90f61b0c
   - name: rust
-    source: registry.access.redhat.com/hi/rust:1-builder@sha256:345d50ba350d29fa9e081533fc840735c1668467e19923f75c85250a88c08eed
+    source: registry.access.redhat.com/hi/rust:1-builder@sha256:459b8f80ac54b46025240ad1f1f190529fcb5df90b385a04269e34d5efbef528
 
   # --- Database & Data Management ---
   - name: etcd
