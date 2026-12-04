@@ -58,7 +58,7 @@ images:
     source: registry.access.redhat.com/hi/openjdk:25-builder@sha256:404cc4852bcfce52ceb9a3d03c645fbe83a07c564e8128b49e816d460c82f8db
 
   - name: php
-    source: registry.access.redhat.com/hi/php:8.5@sha256:55661ded83b3c6981e872889336795a4bd2ac11d8a62d694883f0eaf09e1455c
+    source: registry.access.redhat.com/hi/php:8.5@sha256:622b7408da46c57aa2d3a59693c5ac3d12027f51cadebc76c062b5e0438421a2
   - name: php
     source: registry.access.redhat.com/hi/php:8.5-builder@sha256:e1d9ec2d95288f8e046d4c71e8d9b5dba94aeb07319b6a3bbfc49a0264b6f99c
   - name: php
