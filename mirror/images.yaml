@@ -139,6 +139,10 @@ images:
     source: registry.access.redhat.com/hi/rabbitmq:4.3@sha256:a07e9891eb9f678f5a6bfcd88bc8469e2a45fee1a692bfaa58414c5cfa7a0ca6
   - name: rabbitmq
     source: registry.access.redhat.com/hi/rabbitmq:4.3-builder@sha256:58aaa21c4068bfac4fda9ab0a28069c680f1431bbcec513d448578e5e42f0f85
+  - name: rabbitmq
+    source: registry.access.redhat.com/hi/rabbitmq:4.4@sha256:3a4c4d44c7b96507e1555278e06486cc5e708d2142daea789c3ba6658c9a5606
+  - name: rabbitmq
+    source: registry.access.redhat.com/hi/rabbitmq:4.4-builder@sha256:32134e2e2dc3433f3c2d9d8f5ae998530a632ec2468c2d79dbaaa0e8e5d0f7cb
 
   # --- Networking ---
   - name: coredns

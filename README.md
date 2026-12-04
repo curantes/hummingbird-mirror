@@ -91,8 +91,8 @@ The tables list one tag per mirrored stream: the tag that moves with that stream
 
 | Image | Stream tags | Contents | User |
 |---|---|---|---|
-| [`rabbitmq`](https://github.com/curantes/hummingbird-mirror/pkgs/container/hummingbird-mirror%2Frabbitmq) | `4.3` | RabbitMQ broker and CLI tools; AMQP on 5672, data in `/var/lib/rabbitmq` (keep the hostname stable, it names the node and its data directory); `guest` only works from inside the container; plugins such as `rabbitmq_management` ship but are disabled, and `/etc/rabbitmq` isn't writable, so mount an `enabled_plugins` file to enable them; ships bash | 65532 |
-| [`rabbitmq`](https://github.com/curantes/hummingbird-mirror/pkgs/container/hummingbird-mirror%2Frabbitmq) | `4.3-builder` | the above plus curl and dnf | 65532 |
+| [`rabbitmq`](https://github.com/curantes/hummingbird-mirror/pkgs/container/hummingbird-mirror%2Frabbitmq) | `4.3`, `4.4` | RabbitMQ broker and CLI tools; AMQP on 5672, data in `/var/lib/rabbitmq` (keep the hostname stable, it names the node and its data directory); `guest` only works from inside the container; plugins such as `rabbitmq_management` ship but are disabled, and `/etc/rabbitmq` isn't writable, so mount an `enabled_plugins` file to enable them; ships bash | 65532 |
+| [`rabbitmq`](https://github.com/curantes/hummingbird-mirror/pkgs/container/hummingbird-mirror%2Frabbitmq) | `4.3-builder`, `4.4-builder` | the above plus curl and dnf | 65532 |
 
 ### Networking
 
