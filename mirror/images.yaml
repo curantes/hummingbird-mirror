@@ -157,6 +157,6 @@ images:
     source: registry.access.redhat.com/hi/haproxy:3.0-builder@sha256:15f36521e18159d9719871c83fc1e490f1a7fecb14f612e6e8dafa2f6a60630d
 
   - name: nginx
-    source: registry.access.redhat.com/hi/nginx:1@sha256:047971dc00acbda4f90c1d61af255f47fd82976164365e4c0192feba62c75918
+    source: registry.access.redhat.com/hi/nginx:1@sha256:131a3c0445cc2c02bddb70d4219e255c8cf2967ef3265a3db56249f3a361eb33
   - name: nginx
     source: registry.access.redhat.com/hi/nginx:1-builder@sha256:dce1a1d479b916a7d3243bb057a102aea014915e9150bff5716624d6dd6a7058
