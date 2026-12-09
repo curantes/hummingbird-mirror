@@ -125,7 +125,7 @@ images:
 
   # --- Developer Tools ---
   - name: curl
-    source: registry.access.redhat.com/hi/curl:8@sha256:92e59fe90f720e5af534a1ade392b803eb04ca5cac94ded41849e7da19ab60a1
+    source: registry.access.redhat.com/hi/curl:8@sha256:79ec7d11a7987b39829cdbf2c6db0d1ade8a672932b232b681aecdf7261487ca
   - name: curl
     source: registry.access.redhat.com/hi/curl:8-builder@sha256:9ca990463a9555e7d156434c7164aa7543721dbc34377f0db2eeeb01f85f6b1e
 
