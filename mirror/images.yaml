@@ -146,7 +146,7 @@ images:
 
   # --- Networking ---
   - name: coredns
-    source: registry.access.redhat.com/hi/coredns:1.15@sha256:028ae3fc041e9c90554c57b055cbcb81fe49a74dc4141fa12ad9170ebfb7ac6c
+    source: registry.access.redhat.com/hi/coredns:1.15@sha256:be7dbf05105a2fcf86dc598d965cc5060303f7c46db6baeb3a79fe9f9887e201
   - name: coredns
     source: registry.access.redhat.com/hi/coredns:1.15-builder@sha256:ddd1bdde3563663e3b44ed36009e149ad6f7c0ed5e95fe57ed6e45a4e8083507
 
