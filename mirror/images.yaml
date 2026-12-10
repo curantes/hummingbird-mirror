@@ -29,7 +29,7 @@ images:
   - name: go
     source: registry.access.redhat.com/hi/go:1.27@sha256:69026f9770f6825e6342f50e3e8133b13fef253e8bf96acee871a081e93c8905
   - name: go
-    source: registry.access.redhat.com/hi/go:1.27-builder@sha256:c8e403fd7b2e373cc272230bb4afcd2b1c59bdb59db7574cd3dba16627a2b955
+    source: registry.access.redhat.com/hi/go:1.27-builder@sha256:f51e550f5266d9829042124c47c78ff09d69dbe84cfc80a5f8e64969e9fe7634
 
   - name: nodejs
     source: registry.access.redhat.com/hi/nodejs:22@sha256:347af32b0a99a0598a6f8b07356a0d4b95dbf69ec4a855a01ccae312b8813dad
