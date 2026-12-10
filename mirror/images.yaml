@@ -159,4 +159,4 @@ images:
   - name: nginx
     source: registry.access.redhat.com/hi/nginx:1@sha256:36a2bb4094e3d0460531dec7492909fbc5110187c77c7ae3170f0f1093b69bed
   - name: nginx
-    source: registry.access.redhat.com/hi/nginx:1-builder@sha256:4c30877f5d51ea6a0298581a425be2baa26f33b3da07c68d5007bfb1c91243e7
+    source: registry.access.redhat.com/hi/nginx:1-builder@sha256:4ce1eeb190a9fa56a3f7e183b4e8f48e2d4a4ed926c22177a61060d77be96b7f
