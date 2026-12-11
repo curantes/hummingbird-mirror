@@ -38,7 +38,7 @@ images:
   - name: nodejs
     source: registry.access.redhat.com/hi/nodejs:24@sha256:9bf4a284240395e14d66c3e37d7c74f63edea74b1dee9cc84084e1f3371c4091
   - name: nodejs
-    source: registry.access.redhat.com/hi/nodejs:24-builder@sha256:1c92c116d0185767d377de0ae4080a0d0d1ac621805374fc76ecc7d57a9dfc79
+    source: registry.access.redhat.com/hi/nodejs:24-builder@sha256:e3cd1f493389e2c79fb866e88ac281a1e3332a6d122f25ac3e85945cdebab8f5
   - name: nodejs
     source: registry.access.redhat.com/hi/nodejs:26@sha256:3215364243b5283e36f56e1b98198c456702563423e8739b5c1516e9ead8127a
   - name: nodejs
