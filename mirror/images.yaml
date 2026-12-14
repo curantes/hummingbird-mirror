@@ -94,7 +94,7 @@ images:
 
   # --- Database & Data Management ---
   - name: etcd
-    source: registry.access.redhat.com/hi/etcd:3.7@sha256:b38d8f6968543b807b15edb92d29ff95041ab296f26f25e5f3b4125fb6ecd0e6
+    source: registry.access.redhat.com/hi/etcd:3.7@sha256:5957cbb851b16bef2e3f4767650ef9080dd778e943270c4660cee42329fb75ff
   - name: etcd
     source: registry.access.redhat.com/hi/etcd:3.7-builder@sha256:1d75c80a983405215bfdf51847b443196b0951508fe1d6359b00a6222b915102
 
