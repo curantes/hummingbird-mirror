@@ -148,7 +148,7 @@ images:
   - name: coredns
     source: registry.access.redhat.com/hi/coredns:1.15@sha256:5feaf5b71fce3fd1bc598f2a9f69e966cba5c78ff947bd39582ad6a4c62adc4c
   - name: coredns
-    source: registry.access.redhat.com/hi/coredns:1.15-builder@sha256:4aa689c241340f52bad1c2fd7938d2965cee77e0143904ebe2af8aa2e062a61a
+    source: registry.access.redhat.com/hi/coredns:1.15-builder@sha256:16d4cbbd71be0015b7daa3debdb635f9a703e39ebe52fb8f6341d9ad267c71a5
 
   # --- Web Services ---
   - name: haproxy
