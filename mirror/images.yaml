@@ -152,7 +152,7 @@ images:
 
   # --- Web Services ---
   - name: haproxy
-    source: registry.access.redhat.com/hi/haproxy:3.0@sha256:e0e87df714e2e1f1e7937c8a7d301091a56a06f94882f7265eaf2a880dd91572
+    source: registry.access.redhat.com/hi/haproxy:3.0@sha256:b98560888c0fb43d0730c6aa668b3068ffc1ed06bec25adf197a1bdbe6d89fa5
   - name: haproxy
     source: registry.access.redhat.com/hi/haproxy:3.0-builder@sha256:d0f8e541d208478e82a9347ce73113146e31895d481b2e889c0fec6c179f0e94
 
