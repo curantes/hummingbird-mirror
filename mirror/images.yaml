@@ -49,7 +49,7 @@ images:
   - name: openjdk
     source: registry.access.redhat.com/hi/openjdk:21-runtime@sha256:6d78524dee257d946fa41ae54576fd6f91dce874b0ae2bccdea118a6e614981b
   - name: openjdk
-    source: registry.access.redhat.com/hi/openjdk:21-builder@sha256:dd28735d3245adf8bd1fd689cf6645c2bd46beb03f5f4d30278c80b153ff91f5
+    source: registry.access.redhat.com/hi/openjdk:21-builder@sha256:00e516667f5b65821a053340cb55473f128aca2d8e3a05a624f8ae4f49f7224f
   - name: openjdk
     source: registry.access.redhat.com/hi/openjdk:25@sha256:b4d56c23acc4e593e490c09ce17e0c8226fc1207d564d161a2ca41f50d7459bb
   - name: openjdk
