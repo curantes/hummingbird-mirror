@@ -55,7 +55,7 @@ images:
   - name: openjdk
     source: registry.access.redhat.com/hi/openjdk:25-runtime@sha256:d15386e36eca8807cb69f668f943a03d525c2851784e446fbe4c0074c197f446
   - name: openjdk
-    source: registry.access.redhat.com/hi/openjdk:25-builder@sha256:3182fa17f517cbd7e99d28d6f8c2be97342e4786bf3d7d53e2cf6cb2f2d14069
+    source: registry.access.redhat.com/hi/openjdk:25-builder@sha256:621a21e2597a56b71e90cd89209a1b63ba4cde9c93911bb880ad2b9aa23b52b0
 
   - name: php
     source: registry.access.redhat.com/hi/php:8.5@sha256:9bf2dcf126d1394f6f4c0d2ca1210375c38f7a32a52f11fffed39bbb2cef25c1
