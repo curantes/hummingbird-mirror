@@ -103,7 +103,7 @@ images:
   - name: valkey
     source: registry.access.redhat.com/hi/valkey:7.2-builder@sha256:4c44613d98ef45c959f8e222e4bae42b6a50478868f77c4d8a2f8c81b276ac0f
   - name: valkey
-    source: registry.access.redhat.com/hi/valkey:8.0@sha256:5092a7f44aaf4acd559e5c28183de45d0ed0d4fe76c0131d1d5177f36d1671d8
+    source: registry.access.redhat.com/hi/valkey:8.0@sha256:d74354864e66f78219cbb905de24d38c82848f558ae9ac4b2dd9917ccaf3ecc2
   - name: valkey
     source: registry.access.redhat.com/hi/valkey:8.0-builder@sha256:b089ce488134422ad0f358967d9a827a70e75a5e02a4c5de53238378d9a90219
   - name: valkey
