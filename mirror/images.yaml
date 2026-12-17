@@ -140,7 +140,7 @@ images:
   - name: rabbitmq
     source: registry.access.redhat.com/hi/rabbitmq:4.3-builder@sha256:39096265565f41b80b74a31f9e47e6d837bea4066da6e3ef647b592f90bc3f5f
   - name: rabbitmq
-    source: registry.access.redhat.com/hi/rabbitmq:4.4@sha256:b25119a935fdc52b4e5cbc8831bd2d6849dca46056f8d618e1b99839300d129e
+    source: registry.access.redhat.com/hi/rabbitmq:4.4@sha256:6f75e539fadf6777e27d19bbd2cab0145bb6ef96ea6d1ebaa25102f1c8d5c512
   - name: rabbitmq
     source: registry.access.redhat.com/hi/rabbitmq:4.4-builder@sha256:65041954a9d2967bafa0430e4b98644f649a98929577e5b7c101951046f706bf
 
