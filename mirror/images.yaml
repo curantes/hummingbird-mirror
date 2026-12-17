@@ -71,7 +71,7 @@ images:
   - name: python
     source: registry.access.redhat.com/hi/python:3.11-builder@sha256:45338dd7ca04fbb6542d21823c4ec6abb86b10caa6313c95bb5eed02bf2b170f
   - name: python
-    source: registry.access.redhat.com/hi/python:3.12@sha256:065b4c7b3dd2d96f50809c069f0728ad18cd2f03da87ab6bbc2d84f09a554e52
+    source: registry.access.redhat.com/hi/python:3.12@sha256:be291728805bda09bff8762c5ce3d8171005dd948045696288c14765679eb019
   - name: python
     source: registry.access.redhat.com/hi/python:3.12-builder@sha256:8aa28f758d6c4adfd591d728aec19c7f3c4c09924b15fe4ee2c1d30ce4dc7f8d
   - name: python
