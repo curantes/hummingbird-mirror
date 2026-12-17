@@ -96,7 +96,7 @@ images:
   - name: etcd
     source: registry.access.redhat.com/hi/etcd:3.7@sha256:ae596cf18b4c63337d58bb07afe1e663584739920fabf9d77e63acedcfa71578
   - name: etcd
-    source: registry.access.redhat.com/hi/etcd:3.7-builder@sha256:1cbf19730ca02b7023fef7d91730b5d5153cfaa3dd9c7c708df0ee812c7925a2
+    source: registry.access.redhat.com/hi/etcd:3.7-builder@sha256:0d56df1220b4f0199158a146e8e7cfa6f83cde84b152abc9ceafbef3c4414044
 
   - name: valkey
     source: registry.access.redhat.com/hi/valkey:7.2@sha256:4f36d373e87335bc8a17c3b0e4522385e36049fbfc88943794c7828e976bee92
