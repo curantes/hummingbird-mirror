@@ -54,7 +54,7 @@ env:
   # renovate: datasource=github-releases depName=anchore/grype
   GRYPE_VERSION: v0.122.1
   # renovate: datasource=github-releases depName=regclient/regclient
-  REGCTL_VERSION: v0.11.7
+  REGCTL_VERSION: v0.12.0
 
 jobs:
   verify:
@@ -361,7 +361,7 @@ jobs:
 
       - name: Upload Grype Scan Results to GitHub Security
         id: upload-scan-results
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('new.grype.sarif') != ''
         with:
           sarif_file: new.grype.sarif
