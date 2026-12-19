@@ -13,6 +13,10 @@
     "schedule": ["at any time"]
   },
   "osvVulnerabilityAlerts": true,
+  // The nixpkgs pin in flake.lock (off by default in Renovate)
+  "nix": {
+    "enabled": true
+  },
   // Every mirror/images.yaml entry gets its own PR (48 entries). The default
   // limits (10 open PRs, 2 new per hour) would let a few PRs that fail the
   // mirror checks hold back the refreshes of every other entry.
@@ -61,6 +65,12 @@
       "matchFileNames": [".github/workflows/**"],
       "matchPackageNames": ["!renovate"],
       "groupName": "github-actions-dependencies",
+      "schedule": ["before 4am on tuesday"]
+    },
+    {
+      // nixpkgs-unstable moves several times a day; once a week is plenty
+      // for the dev shell.
+      "matchManagers": ["nix"],
       "schedule": ["before 4am on tuesday"]
     },
     {
