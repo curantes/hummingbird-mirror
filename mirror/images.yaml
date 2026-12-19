@@ -132,7 +132,7 @@ images:
   - name: git
     source: registry.access.redhat.com/hi/git:2@sha256:6fe1490e73c73b58716080f72879967e12bf0f714dbc7392a7ad3844a9d540cd
   - name: git
-    source: registry.access.redhat.com/hi/git:2-builder@sha256:ec1f9a2751d7e14c402379265618ca710191428efb7773c6f0a4682c81283c5e
+    source: registry.access.redhat.com/hi/git:2-builder@sha256:86e22ae960454c1924b4860f34f776e4c482a323304545a3df61a54874e91f7f
 
   # --- Messaging ---
   - name: rabbitmq
