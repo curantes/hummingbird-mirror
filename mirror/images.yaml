@@ -25,7 +25,7 @@ images:
   - name: go
     source: registry.access.redhat.com/hi/go:1.26@sha256:44eb766ff16eaa7500dc64c1c9cfde536f8d90e322cfd9bb247149d2d3a5c7ee
   - name: go
-    source: registry.access.redhat.com/hi/go:1.26-builder@sha256:803f0f2ff956c18a68e212d87b00016466c3685c266ecd72646f88b2f180fb88
+    source: registry.access.redhat.com/hi/go:1.26-builder@sha256:038fb8f24b336e5aae6572b5fa3c623cda4f95e0a14dc39450c8568808b59e1b
   - name: go
     source: registry.access.redhat.com/hi/go:1.27@sha256:5b4bdfd5860e3feb97c87dcdbe1fd2a9f6006cf8c0a0b8c43aebd4ce4075bcd4
   - name: go
