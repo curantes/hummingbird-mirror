@@ -103,10 +103,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           REMOTE="https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git"
           BASE="$(git rev-parse HEAD)"
+          cp .github/scripts/commit-signed.sh "$RUNNER_TEMP/"
 
           while read -r item <&3; do
             NAME="$(jq -r '.name' <<< "$item")"
@@ -146,8 +145,11 @@ jobs:
               echo "$NAME $STREAM: #$NUMBER is up to date"
               continue
             fi
-            git commit --quiet -m "$MESSAGE" -m "Proposed by the Streams workflow from the upstream catalog: $TAGS." -- mirror/images.yaml
-            git push --quiet "$REMOTE" "HEAD:refs/heads/$BRANCH" < /dev/null
+            # From $RUNNER_TEMP: the branch checked out here may be older
+            # than the script.
+            "$RUNNER_TEMP/commit-signed.sh" "$BRANCH" "$(git rev-parse HEAD)" mirror/images.yaml "$MESSAGE" \
+              "Proposed by the Streams workflow from the upstream catalog: $TAGS." < /dev/null
+            git checkout --quiet -- mirror/images.yaml
 
             if [ "$STATE" = "OPEN" ]; then
               echo "$NAME $STREAM: updated #$NUMBER"
