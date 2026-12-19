@@ -243,6 +243,8 @@ The VSA lists what was checked in `verifiedLevels`: `UPSTREAM_SIGNATURE_VERIFIED
 
 ## Running Tests Locally
 
+The tools come from [`flake.nix`](flake.nix): run `nix develop`, or with nix-direnv `direnv allow` and then `nix-direnv-reload` if your direnv doesn't load it by itself. `nix flake check` runs the linters and the script tests.
+
 ```bash
 CONTAINER_ENGINE=podman tests/openjdk/test.sh registry.access.redhat.com/hi/openjdk:25-runtime 25-runtime
 ```
