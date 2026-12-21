@@ -11,13 +11,10 @@ on:
       - '.github/scripts/check-policy-keys.sh'
       - '.github/scripts/policy-admission-test.sh'
       - '.github/workflows/policy.yml'
+  # Runs on every PR so the required "Policy Result" check always reports;
+  # the plan job skips the tests when nothing about the policy changed.
   pull_request:
     branches: [ "main" ]
-    paths:
-      - 'policy/**'
-      - '.github/scripts/check-policy-keys.sh'
-      - '.github/scripts/policy-admission-test.sh'
-      - '.github/workflows/policy.yml'
   # The mirrored images, their attestations and the registry change without
   # a commit here, so check weekly that the policy still admits them.
   schedule:
@@ -36,8 +33,49 @@ env:
   KIND_VERSION: v0.33.0
 
 jobs:
+  plan:
+    name: Policy Plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Look for Policy Changes
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          CHANGED=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Git matches the paths, so a file moved away counts as well. Exit
+            # code 1 means changes; anything higher fails the job.
+            STATUS=0
+            git diff --quiet "$BASE" HEAD -- \
+              policy \
+              .github/scripts/check-policy-keys.sh \
+              .github/scripts/policy-admission-test.sh \
+              .github/workflows/policy.yml || STATUS=$?
+            case "$STATUS" in
+              0) CHANGED=false ;;
+              1) ;;
+              *) exit "$STATUS" ;;
+            esac
+          fi
+          echo "Policy changed: $CHANGED"
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+
   keys:
     name: Policy Keys
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -53,6 +91,8 @@ jobs:
 
   admission:
     name: Policy Admission (Kyverno)
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -117,3 +157,27 @@ jobs:
           # Without Kyverno's trace and debug lines
           kubectl -n kyverno logs deployment/kyverno-admission-controller --tail=2000 \
             | grep -v -e 'TRC' -e 'DBG' | tail -n 80 || true
+
+  # Single stable check for branch protection: it reports on every PR, also
+  # when the tests are skipped.
+  result:
+    name: Policy Result
+    needs: [plan, keys, admission]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check Policy Jobs
+        env:
+          CHANGED: ${{ needs.plan.outputs.changed }}
+          PLAN: ${{ needs.plan.result }}
+          KEYS: ${{ needs.keys.result }}
+          ADMISSION: ${{ needs.admission.result }}
+        run: |
+          echo "plan=$PLAN changed=$CHANGED keys=$KEYS admission=$ADMISSION"
+          [ "$PLAN" = "success" ] || exit 1
+          WANT=skipped
+          [ "$CHANGED" != "true" ] || WANT=success
+          [ "$KEYS" = "$WANT" ] || exit 1
+          [ "$ADMISSION" = "$WANT" ] || exit 1
