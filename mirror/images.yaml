@@ -85,7 +85,7 @@ images:
   - name: python
     source: registry.access.redhat.com/hi/python:3.15@sha256:129be0fa0fb147fd36391a2a79f6e23ef6a9af14d73be80dc3eee961d64e778a
   - name: python
-    source: registry.access.redhat.com/hi/python:3.15-builder@sha256:87609dbda12cd8dba514e03abe58c548251e2ae0f8d7d836e6881c8dd6f4540a
+    source: registry.access.redhat.com/hi/python:3.15-builder@sha256:00f211eb9f368422409d44a802f807ebfe47db4055bab6c3d359b4c71b92dd15
 
   - name: rust
     source: registry.access.redhat.com/hi/rust:1@sha256:675d3e290d21be334a851abc4607913c312c8e9fdf738db6f44dd584824cd2b3
