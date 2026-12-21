@@ -130,7 +130,7 @@ images:
     source: registry.access.redhat.com/hi/curl:8-builder@sha256:fdc167cb5d643847668795a61d0766e33f9dd28dc80f17bfa98472b8230929b0
 
   - name: git
-    source: registry.access.redhat.com/hi/git:2@sha256:adf4019c75f41ff3334534d693f0af4fc3103cf85bc65ade8c0b14a1f791890b
+    source: registry.access.redhat.com/hi/git:2@sha256:c9bb298828c344fda641b1ba56775ad1f11ff12c968354bb670836b2b49f8cf8
   - name: git
     source: registry.access.redhat.com/hi/git:2-builder@sha256:61c9a2bb15e20568449f704bdfdbd9a0c14dabbfa05d0717ffca91da3dec1fd2
 
