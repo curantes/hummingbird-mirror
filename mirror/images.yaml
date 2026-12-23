@@ -45,7 +45,7 @@ images:
     source: registry.access.redhat.com/hi/nodejs:26-builder@sha256:d22df571ec3851d7d811b6595132ed824147b7b87b8f29230300a3a2cb49ccab
 
   - name: openjdk
-    source: registry.access.redhat.com/hi/openjdk:21@sha256:027bc05e30e6de280fc8ce8bc25d38bb0bc82608bc6958eae6e738113424a06e
+    source: registry.access.redhat.com/hi/openjdk:21@sha256:57cedb40e6ac8edcf8137439405ff7377472304277fa65aeb7ee04c74c863857
   - name: openjdk
     source: registry.access.redhat.com/hi/openjdk:21-runtime@sha256:de1df9e4d0079580ac113eb8b243f5f75c8b3a23e143766f53d6ee08a430e511
   - name: openjdk
