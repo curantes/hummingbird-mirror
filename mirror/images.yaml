@@ -127,7 +127,7 @@ images:
   - name: curl
     source: registry.access.redhat.com/hi/curl:8@sha256:65faa34d4a5d9138a34e32c1ae97716ef96ac3bbec180f2a7d64d3a8efa87214
   - name: curl
-    source: registry.access.redhat.com/hi/curl:8-builder@sha256:49d171e34af2c54db17f8408a9afe20545ccf961126dfda86b9396e527994314
+    source: registry.access.redhat.com/hi/curl:8-builder@sha256:2deb2add988ad0723db791c52ddde3d4c7228c5680d840f9b2f219a596ae9b92
 
   - name: git
     source: registry.access.redhat.com/hi/git:2@sha256:f8ec8b2bfdcc88b645f094c519649c9fe1f983cc5fd8140f98a24a2be7a24b32
