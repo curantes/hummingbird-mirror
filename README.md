@@ -220,8 +220,10 @@ Trivy doesn't recognise Hummingbird OS: it detects no OS and no packages, so it 
 ```bash
 IMAGE=ghcr.io/curantes/hummingbird-mirror/go:1.27
 
-# The original Red Hat signature and SBOM attestation (on the mirror)
-cosign verify --key policy/keys/redhat-release3.pub --insecure-ignore-tlog "$IMAGE"
+# The original Red Hat signature and SBOM attestation (on the mirror). The
+# signature is in cosign's older format; without --new-bundle-format=false,
+# cosign looks for it only among the newer bundles.
+cosign verify --new-bundle-format=false --key policy/keys/redhat-release3.pub --insecure-ignore-tlog "$IMAGE"
 cosign verify-attestation --key policy/keys/redhat-release3.pub --insecure-ignore-tlog --type spdx "$IMAGE"
 
 # Our approval (VSA), valid only when the promotion workflow on main signed it

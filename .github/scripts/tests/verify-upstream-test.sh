@@ -58,8 +58,10 @@ has() { # has <file> <text>
   fi
 }
 
-run "signature verifies with the only key" 0 old-key signature example.test/img@sha256:abc "$WORK/one"
-has "$COSIGN_LOG" "verify --key $WORK/one/a-old.pub --insecure-ignore-tlog example.test/img@sha256:abc"
+# Without the flag, cosign takes the SBOM attestation for the signature or
+# finds no signature, depending on its version.
+run "signature is read from the .sig tag, not from a bundle" 0 old-key signature example.test/img@sha256:abc "$WORK/one"
+has "$COSIGN_LOG" "verify --new-bundle-format=false --key $WORK/one/a-old.pub --insecure-ignore-tlog example.test/img@sha256:abc"
 
 run "sbom uses verify-attestation with the spdx type" 0 old-key sbom example.test/img@sha256:abc "$WORK/one"
 has "$COSIGN_LOG" "verify-attestation --type spdx --key"

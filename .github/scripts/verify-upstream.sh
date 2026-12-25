@@ -7,6 +7,14 @@
 # Upstream signs with long-lived keys and does not upload to the public
 # Rekor log, hence --insecure-ignore-tlog (as documented upstream).
 #
+# The signature is in the older format (a `sha256-<digest>.sig` tag), the
+# SBOM attestation in a Sigstore bundle. By default cosign ignores the .sig
+# tag of an image that has any bundle: up to 3.1.5 it then accepted the SBOM
+# attestation as the signature (GHSA-8984-84r5-8mvx), and since 3.1.6 it
+# fails with "no matching signatures exist". --new-bundle-format=false makes
+# it read the .sig tag. Cosign 3.1.7 deprecates that flag, so a release
+# without it needs another way to check these signatures.
+#
 # Exit codes: 0 verified, 1 no key verifies, 2 usage error or no keys.
 set -euo pipefail
 
@@ -21,7 +29,7 @@ REF="$2"
 KEYS_DIR="${3:-policy/keys}"
 
 case "$WHAT" in
-  signature) CMD=(cosign verify) ;;
+  signature) CMD=(cosign verify --new-bundle-format=false) ;;
   sbom) CMD=(cosign verify-attestation --type spdx) ;;
   *) usage ;;
 esac
