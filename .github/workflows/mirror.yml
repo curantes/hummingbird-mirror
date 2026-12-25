@@ -56,6 +56,8 @@ jobs:
       # Cosign first: the regctl installer verifies its download with it.
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          curl-retries: '20'  # 5 seconds apart; GitHub errors outlast the default 6
 
       - name: Install regctl
         uses: regclient/actions/regctl-installer@dd58ad94f76adb73d8ac1bf75ed25f01545d5b32 # v0.2.0
@@ -187,6 +189,9 @@ jobs:
 
       - name: Test the Upstream Key Verification
         run: .github/scripts/tests/verify-upstream-test.sh
+
+      - name: Test the Retry Wrapper
+        run: .github/scripts/tests/retry-test.sh
 
       - name: Test the Reports
         run: .github/scripts/tests/report-test.sh
