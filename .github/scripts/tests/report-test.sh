@@ -63,7 +63,7 @@ entry() {
 R="$WORK/single"
 GITHUB_OUTPUT="$WORK/output" "$JOB_REPORT" --out-dir "$R" --job test-scan --arch arm64 --name php \
   --source "registry.example/hi/php:8.5-fpm@$DIGEST" --status failure --gate "$WORK/regression.json" \
-  --steps '{"pull-image":{"outcome":"success"},"vulnerability-gate":{"outcome":"failure"},"report":{"outcome":"skipped"}}' \
+  --steps '{"pull-image":{"outcome":"success","conclusion":"success"},"vulnerability-gate":{"outcome":"failure","conclusion":"failure"},"report":{"outcome":"skipped","conclusion":"skipped"}}' \
   > /dev/null
 F="$R/report-php--8.5-fpm--arm64.json"
 check "job report is named after name, tag and architecture" test -s "$F"
@@ -74,8 +74,13 @@ check "job report names the failing step" field "$F" '.status == "failure" and .
 check "job report takes mode, counts and regressions from the gate" field "$F" \
   '.mode == "refresh" and .counts.regressions == 1 and .blockingTotal == 1 and .blocking[0].id == "CVE-2026-1003"'
 
+report "$R" --job test-scan --arch amd64 --name rust --source "registry.example/hi/rust:1@$DIGEST" --status failure \
+  --steps '{"install-syft":{"outcome":"failure","conclusion":"success"},"install-syft-retry":{"outcome":"success","conclusion":"success"},"sbom":{"outcome":"failure","conclusion":"failure"}}'
+check "a first attempt that was retried isn't the failing step" field "$R/report-rust--1--amd64.json" \
+  '.failedStep == "sbom"'
+
 report "$R" --job test-scan --arch amd64 --name go --source "registry.example/hi/go:1.27@$DIGEST" \
-  --status failure --gate "$WORK/new-stream.json" --steps '{"vulnerability-gate":{"outcome":"failure"}}'
+  --status failure --gate "$WORK/new-stream.json" --steps '{"vulnerability-gate":{"outcome":"failure","conclusion":"failure"}}'
 check "a failed new stream lists every finding as blocking" field "$R/report-go--1.27--amd64.json" \
   '.mode == "new-stream" and .blockingTotal == 3 and (.blocking | length) == 3'
 
@@ -126,10 +131,10 @@ report "$D" --job verify --name go --source "$SRC/go:1.27@$DIGEST" --status succ
 report "$D" --job test-scan --arch amd64 --name go --source "$SRC/go:1.27@$DIGEST" --status success \
   --steps "$OK_STEPS" --gate "$WORK/audit.json"
 report "$D" --job test-scan --arch arm64 --name go --source "$SRC/go:1.27@$DIGEST" --status failure \
-  --steps '{"vulnerability-gate":{"outcome":"failure"}}' --gate "$WORK/regression.json"
+  --steps '{"vulnerability-gate":{"outcome":"failure","conclusion":"failure"}}' --gate "$WORK/regression.json"
 # python:3.14 fails its signature check, so nothing else runs
 report "$D" --job verify --name python --source "$SRC/python:3.14@$DIGEST" --status failure \
-  --steps '{"parse":{"outcome":"success"},"upstream-signature":{"outcome":"failure"}}' --mode refresh
+  --steps '{"parse":{"outcome":"success","conclusion":"success"},"upstream-signature":{"outcome":"failure","conclusion":"failure"}}' --mode refresh
 # nginx:1.30 passes and is promoted
 entry "$D" nginx 1.30
 report "$D" --job promote --name nginx --source "$SRC/nginx:1.30@$DIGEST" --status success \
@@ -137,7 +142,7 @@ report "$D" --job promote --name nginx --source "$SRC/nginx:1.30@$DIGEST" --stat
 # php:8.5 passes, but its promotion fails
 entry "$D" php 8.5
 report "$D" --job promote --name php --source "$SRC/php:8.5@$DIGEST" --status failure \
-  --steps '{"copy-image":{"outcome":"success"},"verification-summary":{"outcome":"failure"}}'
+  --steps '{"copy-image":{"outcome":"success","conclusion":"success"},"verification-summary":{"outcome":"failure","conclusion":"failure"}}'
 # rust:1.99 passes and was approved before
 entry "$D" rust 1.99
 report "$D" --job promote --name rust --source "$SRC/rust:1.99@$DIGEST" --status success \
@@ -188,7 +193,7 @@ check "no reports and no plan give an empty report" has "$WORK/none.md" "No entr
 
 E="$WORK/evil"
 report "$E" --job verify --name 'x`|<b>' --source "$SRC/x:1@$DIGEST" --status failure \
-  --steps '{"a|b`@team\n":{"outcome":"failure"}}'
+  --steps '{"a|b`@team\n":{"outcome":"failure","conclusion":"failure"}}'
 "$MIRROR_REPORT" --reports "$E" > "$WORK/evil.md"
 check "values are reduced to safe characters" has "$WORK/evil.md" '| `x???b?:1` | ? | **FAILED** at `a?b?@team?` |'
 

@@ -166,6 +166,8 @@ A digest that fails is never promoted: the tags stay on the last approved digest
 
 PRs and pushes to `main` check entries whose source or `tests/<name>/` changed; changes to the pipeline (the workflows, `.github/scripts/` or `policy/keys/`) check every entry. Pushes also retry every entry whose stream tag on the mirror doesn't point at its pinned digest yet, so a failed or cancelled promotion is picked up by the next push or the next weekly run. A manual run checks and promotes every entry.
 
+Registry reads, tool downloads and the attestation are retried, so a dropped connection doesn't fail a run ([`retry.sh`](.github/scripts/retry.sh)). A check that keeps failing still fails the entry.
+
 ### Vulnerability Gate
 
 The gate counts **fixable HIGH and CRITICAL** findings: Grype matches of that severity for which a fixed package version exists. What it requires depends on the baseline, the digest the mirror stream tag (e.g. `go:1.27`) points at when the run starts. That is the image you keep getting if the pinned digest is rejected.

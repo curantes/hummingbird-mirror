@@ -118,6 +118,8 @@ jobs:
       - name: Install Cosign
         id: install-cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          curl-retries: '20'  # 5 seconds apart; GitHub errors outlast the default 6
 
       - name: Verify Red Hat Signature and SBOM Attestation
         id: upstream-signature
@@ -125,14 +127,15 @@ jobs:
           REF: ${{ steps.source-reference.outputs.ref }}
         run: |
           # A platform-manifest pin would silently drop the other architectures.
-          ARCHS="$(docker buildx imagetools inspect --raw "$REF" \
-            | jq -r '[.manifests[]?.platform.architecture] | sort | join(",")')"
+          # Not piped into jq, which would hide a failed inspect.
+          INDEX="$(.github/scripts/retry.sh docker buildx imagetools inspect --raw "$REF")"
+          ARCHS="$(jq -r '[.manifests[]?.platform.architecture] | sort | join(",")' <<< "$INDEX")"
           if [[ ",$ARCHS," != *,amd64,* || ",$ARCHS," != *,arm64,* ]]; then
             echo "Source must be a multi-arch index with amd64 and arm64 (got: '${ARCHS:-single manifest}')"
             exit 1
           fi
-          .github/scripts/verify-upstream.sh signature "$REF" "$UPSTREAM_KEYS"
-          .github/scripts/verify-upstream.sh sbom "$REF" "$UPSTREAM_KEYS"
+          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$REF" "$UPSTREAM_KEYS"
+          .github/scripts/retry.sh .github/scripts/verify-upstream.sh sbom "$REF" "$UPSTREAM_KEYS"
 
       # Guards against a digest that belongs to another stream (e.g. go:1.26
       # pinned to a 1.27.x image).
@@ -147,18 +150,9 @@ jobs:
           VERSION=""
           if [[ "$STREAM" =~ ^[0-9] ]]; then
             # --no-tags skips listing every upstream tag; the registry
-            # intermittently answers that with 502. Retry other transient errors.
-            for attempt in 1 2 3; do
-              if INSPECT="$(skopeo inspect --no-tags --override-os linux --override-arch amd64 "docker://$REF")"; then
-                break
-              fi
-              if [ "$attempt" -eq 3 ]; then
-                echo "skopeo inspect failed after 3 attempts"
-                exit 1
-              fi
-              echo "::warning::skopeo inspect failed (attempt $attempt); retrying"
-              sleep $((attempt * 15))
-            done
+            # intermittently answers that with 502.
+            INSPECT="$(.github/scripts/retry.sh skopeo inspect --no-tags \
+              --override-os linux --override-arch amd64 "docker://$REF")"
             VERSION="$(jq -r '.Labels["org.opencontainers.image.version"] // ""' <<< "$INSPECT")"
             if [[ "$VERSION" != "$STREAM."* ]]; then
               echo "Upstream version '$VERSION' does not belong to stream $STREAM"
@@ -232,15 +226,26 @@ jobs:
       - name: Pull Upstream Image
         id: pull-image
         run: |
-          docker pull --platform "linux/$ARCH" "$REF"
+          .github/scripts/retry.sh docker pull --platform "linux/$ARCH" "$REF"
           docker tag "$REF" "$TEST_IMAGE"
 
       - name: Run Container Sanity Tests
         id: sanity-tests
         run: bash "tests/$NAME/test.sh" "$TEST_IMAGE" "$TAG"
 
+      # The Syft and Grype installers don't retry their downloads, and a step
+      # that uses an action can't be wrapped in retry.sh, so each has a
+      # second step that runs only when the first one failed.
       - name: Install Syft
         id: install-syft
+        continue-on-error: true
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: ${{ env.SYFT_VERSION }}
+
+      - name: Install Syft (retry)
+        id: install-syft-retry
+        if: steps.install-syft.outcome == 'failure'
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           syft-version: ${{ env.SYFT_VERSION }}
@@ -248,7 +253,7 @@ jobs:
       - name: Generate Test SBOM
         id: sbom
         env:
-          SYFT: ${{ steps.install-syft.outputs.cmd }}
+          SYFT: ${{ steps.install-syft-retry.outputs.cmd || steps.install-syft.outputs.cmd }}
         run: '"$SYFT" -q "docker:$TEST_IMAGE" -o syft-json=sbom.syft.json'
 
       # A scanner that doesn't recognise the distro sees no packages and
@@ -287,7 +292,7 @@ jobs:
         id: pull-baseline
         if: needs.verify.outputs.mode == 'refresh'
         run: |
-          if ! docker pull --platform "linux/$ARCH" "$MIRROR_IMAGE@$BASELINE"; then
+          if ! .github/scripts/retry.sh docker pull --platform "linux/$ARCH" "$MIRROR_IMAGE@$BASELINE"; then
             echo "::error::Cannot pull the baseline $MIRROR_IMAGE@$BASELINE for linux/$ARCH; the regression gate has nothing to compare with"
             exit 1
           fi
@@ -311,7 +316,7 @@ jobs:
         id: baseline-sbom
         if: needs.verify.outputs.mode == 'refresh'
         env:
-          SYFT: ${{ steps.install-syft.outputs.cmd }}
+          SYFT: ${{ steps.install-syft-retry.outputs.cmd || steps.install-syft.outputs.cmd }}
         run: |
           "$SYFT" -q "docker:$BASELINE_IMAGE" -o syft-json=baseline.syft.json
           # A baseline without detected packages would report no findings
@@ -326,6 +331,14 @@ jobs:
 
       - name: Install Grype
         id: install-grype
+        continue-on-error: true
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          grype-version: ${{ env.GRYPE_VERSION }}
+
+      - name: Install Grype (retry)
+        id: install-grype-retry
+        if: steps.install-grype.outcome == 'failure'
         uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           grype-version: ${{ env.GRYPE_VERSION }}
@@ -336,21 +349,16 @@ jobs:
       - name: Update Grype Database
         id: grype-database
         env:
-          GRYPE: ${{ steps.install-grype.outputs.cmd }}
+          GRYPE: ${{ steps.install-grype-retry.outputs.cmd || steps.install-grype.outputs.cmd }}
         run: |
-          for attempt in 1 2 3; do
-            "$GRYPE" db update && exit 0
-            [ "$attempt" -lt 3 ] || { echo "Grype database update failed after 3 attempts"; exit 1; }
-            echo "::warning::Grype database update failed (attempt $attempt); retrying"
-            sleep $((attempt * 15))
-          done
+          .github/scripts/retry.sh "$GRYPE" db update
 
       # Unfixed vulnerabilities are left out, as before; the gate script
       # decides, so Grype itself never fails on findings here.
       - name: Vulnerability Scan (Grype)
         id: vulnerability-scan
         env:
-          GRYPE: ${{ steps.install-grype.outputs.cmd }}
+          GRYPE: ${{ steps.install-grype-retry.outputs.cmd || steps.install-grype.outputs.cmd }}
           GRYPE_DB_AUTO_UPDATE: "false"
         run: |
           "$GRYPE" -q sbom:sbom.syft.json --only-fixed \
@@ -370,7 +378,7 @@ jobs:
       - name: Vulnerability Gate
         id: vulnerability-gate
         env:
-          GRYPE: ${{ steps.install-grype.outputs.cmd }}
+          GRYPE: ${{ steps.install-grype-retry.outputs.cmd || steps.install-grype.outputs.cmd }}
         run: |
           ARGS=(--mode "$MODE" --new new.grype.json --result gate-result.json
             --summary "$GITHUB_STEP_SUMMARY" --label "$NAME:$TAG ($ARCH)")
@@ -459,6 +467,8 @@ jobs:
       - name: Install Cosign
         id: install-cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          curl-retries: '20'  # 5 seconds apart; GitHub errors outlast the default 6
 
       - name: Install regctl
         id: install-regctl
@@ -519,7 +529,7 @@ jobs:
             echo "Digest changed during copy: $MIRRORED != $DIGEST"
             exit 1
           fi
-          .github/scripts/verify-upstream.sh signature "$MIRROR_IMAGE@$DIGEST" "$UPSTREAM_KEYS"
+          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$MIRROR_IMAGE@$DIGEST" "$UPSTREAM_KEYS"
           # GHCR updates the referrers fallback index read-modify-write and can
           # serve a stale index, occasionally dropping the bundle; repair and retry.
           for attempt in 1 2 3; do
@@ -626,9 +636,29 @@ jobs:
             }' > vsa.json
           cat vsa.json
 
+      # The public transparency log has outages of a few minutes, longer than
+      # the action's own retries, so wait before the second attempt. A second
+      # VSA for the same digest does no harm if the first was recorded.
       - name: Attest Verification Summary (VSA)
         id: attest
         if: steps.approval.outputs.approved == 'false'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.MIRROR_IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          predicate-type: ${{ env.VSA_PREDICATE }}
+          predicate-path: vsa.json
+          push-to-registry: true
+
+      - name: Wait Before Retrying the Attestation
+        id: attest-wait
+        if: steps.attest.outcome == 'failure'
+        run: sleep 180
+
+      - name: Attest Verification Summary (VSA, retry)
+        id: attest-retry
+        if: steps.attest.outcome == 'failure'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.MIRROR_IMAGE }}

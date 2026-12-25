@@ -7,9 +7,10 @@
 # issue. The reports are informational: the promotion reads the gate result,
 # never these files.
 #
-# The failing step is the first step in the `steps` context whose outcome is
-# "failure". Only steps with an `id` appear there, and the id is what the
-# report shows.
+# The failing step is the first step in the `steps` context whose conclusion
+# is "failure". The outcome would also count a first attempt that was allowed
+# to fail and then retried. Only steps with an `id` appear there, and the id
+# is what the report shows.
 #
 # Prints the path of the report. With GITHUB_OUTPUT set, also writes the
 # outputs `path` and `artifact` (the artifact name).
@@ -97,7 +98,7 @@ jq -n --arg job "$JOB" --arg name "$NAME" --arg source "$SOURCE" --arg tag "$TAG
       architecture: (if $arch == "" then null else $arch end),
       mode: ($gate.mode // (if $mode == "" then null else $mode end)),
       status: $status,
-      failedStep: ([$steps | to_entries[] | select(.value.outcome == "failure") | .key] | first),
+      failedStep: ([$steps | to_entries[] | select(.value.conclusion == "failure") | .key] | first),
       counts: ($gate.counts // null),
       blocking: ($blocking[:20] | map({id, package, type, severity, version})),
       blockingTotal: ($blocking | length)
