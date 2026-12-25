@@ -2,7 +2,8 @@
 # Checks the Kyverno policy against a running cluster (kubectl's current
 # context) with server-side dry runs, so no pod is started:
 #   - a mirrored image is admitted, by tag and by digest
-#   - an image under the same path without signature and VSA is rejected
+#   - images under the same path are rejected, each by the rule it breaks:
+#     one without any attestation, and one with Red Hat's but without a VSA
 #   - an image outside the mirror is not affected by the policy
 set -uo pipefail
 
@@ -16,14 +17,20 @@ if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   echo "Cannot resolve the digest of $ADMIT_IMAGE"
   exit 1
 fi
-# The cosign signature artifact of the mirrored image: it exists under the
-# mirror path but is not an approved image, so it has no signature or VSA
-# of its own.
-REJECT_IMAGE="${REJECT_IMAGE:-$REPO:sha256-${DIGEST#sha256:}.sig}"
-if ! docker buildx imagetools inspect "$REJECT_IMAGE" > /dev/null 2>&1; then
-  echo "The image for the rejection test does not exist: $REJECT_IMAGE"
-  exit 1
-fi
+# Both rejected images come with the mirrored one. They are referenced by
+# digest, because the policy also rejects a tag it can't resolve.
+#
+# The cosign signature artifact has no attestation of its own.
+UNSIGNED_DIGEST="$(docker buildx imagetools inspect "$REPO:sha256-${DIGEST#sha256:}.sig" --format '{{json .Manifest}}' | jq -r '.digest')"
+# Red Hat attests every platform image, but only the index gets a VSA.
+UNAPPROVED_DIGEST="$(docker buildx imagetools inspect --raw "$REPO@$DIGEST" \
+  | jq -r 'first(.manifests[] | select(.platform.architecture == "amd64")) | .digest')"
+for digest in "$UNSIGNED_DIGEST" "$UNAPPROVED_DIGEST"; do
+  if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "Cannot resolve the images for the rejection tests of $ADMIT_IMAGE"
+    exit 1
+  fi
+done
 
 FAILED=0
 N=0
@@ -47,22 +54,31 @@ expect_admitted() { # expect_admitted <description> <image>
   FAILED=$((FAILED + 1))
 }
 
-expect_rejected() { # expect_rejected <description> <image>
-  if dry_run "$2"; then
-    echo "FAIL - $1: $2 was admitted"
-    FAILED=$((FAILED + 1))
-  elif grep -qF "$POLICY" <<< "$OUT"; then
-    echo "ok   - $1: $POLICY rejected $2"
-  else
-    echo "FAIL - $1: $2 was rejected, but not by $POLICY:"
-    echo "       $OUT"
-    FAILED=$((FAILED + 1))
-  fi
+expect_rejected() { # expect_rejected <description> <image> <message of the rule>
+  # Retried like above: a timeout also rejects the image, but not by the rule.
+  for attempt in 1 2 3; do
+    if dry_run "$2"; then
+      echo "FAIL - $1: $2 was admitted"
+      FAILED=$((FAILED + 1))
+      return 0
+    fi
+    if grep -qF "Policy $POLICY failed: $3" <<< "$OUT"; then
+      echo "ok   - $1: $POLICY rejected $2: $3"
+      return 0
+    fi
+    echo "       attempt $attempt: $OUT"
+    sleep 10
+  done
+  echo "FAIL - $1: $2 was rejected, but not with '$3'"
+  FAILED=$((FAILED + 1))
 }
 
 expect_admitted "mirrored image by tag" "$ADMIT_IMAGE"
 expect_admitted "mirrored image by digest" "$REPO@$DIGEST"
-expect_rejected "image under the mirror path without signature and VSA" "$REJECT_IMAGE"
+expect_rejected "image without Red Hat's SBOM attestation" "$REPO@$UNSIGNED_DIGEST" \
+  "The image has no SBOM attestation signed with a trusted Red Hat release key."
+expect_rejected "image with Red Hat's SBOM attestation but no VSA" "$REPO@$UNAPPROVED_DIGEST" \
+  "The image has no verification summary attestation signed by the verify-promote workflow on main."
 expect_admitted "image outside the mirror (policy does not apply)" "$CONTROL_IMAGE"
 
 if [ "$FAILED" -gt 0 ]; then
