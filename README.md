@@ -20,7 +20,7 @@ What you get from the mirror:
 - **Verified origin.** The Red Hat signature and SBOM attestation are verified before the copy and again on the mirror, and they are copied along with the image.
 - **Tested on both architectures.** Sanity tests and a Grype scan run natively on amd64 and arm64.
 - **A vulnerability gate.** A new stream must have no fixable HIGH or CRITICAL findings, and a refresh must not add any. See [Vulnerability Gate](#vulnerability-gate) and [Known Limitations](#known-limitations).
-- **No silent rollbacks.** A refresh to an older build than the mirrored one fails. See [Rollback Guard](#rollback-guard).
+- **No silent rollbacks.** A refresh to an older build or a lower version than the mirrored one fails. See [Rollback Guard](#rollback-guard).
 - **A signed approval.** Every promoted digest carries our VSA, signed without a long-lived key through the identity of the promotion workflow. Tags move only after it exists. All approvals are listed under [Attestations](https://github.com/curantes/hummingbird-mirror/attestations).
 - **Enforcement at admission.** A Kyverno policy, tested in a cluster, admits only images that have both. See [Verifying Images](#verifying-images).
 
@@ -184,12 +184,12 @@ The weekly run reports the findings of approved digests without failing on them.
 
 ### Rollback Guard
 
-Upstream tags can move back to an older build, and Renovate proposes whatever they point at. A refresh therefore fails when its `org.opencontainers.image.created` label is earlier than that of the baseline, on either architecture, or when either label can't be read. The logic lives in [`.github/scripts/rollback-guard.sh`](.github/scripts/rollback-guard.sh).
+Upstream tags can move back to an older build or version, and Renovate proposes whatever they point at. A refresh therefore fails when its `org.opencontainers.image.created` label is earlier than that of the baseline, on either architecture, or when either label can't be read. It also fails when its `org.opencontainers.image.version` label is lower than that of the baseline, or doesn't start with a number while the baseline's does. The logic lives in [`.github/scripts/rollback-guard.sh`](.github/scripts/rollback-guard.sh).
 
 To roll back on purpose, add a line to [`mirror/allowed-rollbacks.txt`](mirror/allowed-rollbacks.txt) in the PR that changes the digest, and remove it once the rollback is promoted:
 
 ```
-<digest the mirror serves> <older digest to promote>  # reason
+<digest the mirror serves> <digest to roll back to>  # reason
 ```
 
 ### Reports
@@ -242,7 +242,7 @@ The VSA lists what was checked in `verifiedLevels`: `UPSTREAM_SIGNATURE_VERIFIED
 - The Red Hat SLSA provenance on `registry.access.redhat.com` can't be verified with their published keys. We verify their signature and SBOM attestation instead.
 - The VSA records our checks as custom `verifiedLevels`. We don't claim an upstream SLSA build level.
 - A mirrored image can have fixable HIGH/CRITICAL vulnerabilities. A refresh only has to be no worse than the digest it replaces, and vulnerabilities disclosed after promotion don't remove an image. Scan the digests you deploy.
-- The rollback guard compares build times, not versions, and only on a refresh. A rebuild of older software with a later build time passes, and so does a first promotion, which has nothing to compare with.
+- The rollback guard compares the build time and version labels, and only on a refresh. A later build with the same version label but older packages passes, and so does a first promotion, which has nothing to compare with. `static` has no version number, so only its build time is compared.
 - The VSA means "passed our checks at promotion time". It doesn't expire and isn't withdrawn when new vulnerabilities are disclosed. VSAs issued before the regression gate carry `NO_FIXABLE_HIGH_OR_CRITICAL_VULNERABILITIES` and no `vulnerabilityGate` field.
 
 ## Running Tests Locally
