@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Checks the Kyverno policy against a running cluster (kubectl's current
-# context) with server-side dry runs, so no pod is started:
+# context) with server-side dry runs, so no tested image is started:
 #   - a mirrored image is admitted, by tag and by digest
 #   - images under the same path are rejected, each by the rule it breaks:
 #     one without any attestation, and one with Red Hat's but without a VSA
 #   - an image outside the mirror is not affected by the policy
+# The images are tested in a new pod and as a debug container (an ephemeral
+# container, as `kubectl debug` adds it) in an existing one. The existing pod
+# is created for real, but a scheduling gate keeps it from starting.
 set -uo pipefail
 
 POLICY="${POLICY:-verify-hummingbird-mirror}"
@@ -33,17 +36,27 @@ for digest in "$UNSIGNED_DIGEST" "$UNAPPROVED_DIGEST"; do
 done
 
 FAILED=0
-N=0
-dry_run() { # dry_run <image>; output in $OUT
-  N=$((N + 1))
-  OUT="$(kubectl run "policy-test-$N" --image="$1" --restart=Never --dry-run=server -o name 2>&1)"
+DEBUG_POD=policy-test-debug
+# The ways to use an image, as server-side dry runs
+in_pod() { # in_pod <image>
+  kubectl run policy-test --image="$1" --restart=Never --dry-run=server -o name
+}
+in_debug_container() { # in_debug_container <image>
+  # The request `kubectl debug` sends; that command has no dry run.
+  local pod
+  pod="$(kubectl get pod "$DEBUG_POD" -o json)" || return 1
+  jq --arg image "$1" '.spec.ephemeralContainers = [{name: "debugger", image: $image}]' <<< "$pod" \
+    | kubectl replace --raw "/api/v1/namespaces/$(jq -r '.metadata.namespace' <<< "$pod")/pods/$DEBUG_POD/ephemeralcontainers?dryRun=All" -f - \
+    | jq -r '"\(.kind)/\(.metadata.name)"'
 }
 
-expect_admitted() { # expect_admitted <description> <image>
+expect_admitted() { # expect_admitted <in_pod|in_debug_container> <description> <image>
+  local use="$1"
+  shift
   # The first verification fetches signatures and the Sigstore trust root
   # and can exceed the webhook timeout, so retry.
   for attempt in 1 2 3; do
-    if dry_run "$2"; then
+    if OUT="$("$use" "$2" 2>&1)"; then
       echo "ok   - $1: admitted $2"
       return 0
     fi
@@ -54,10 +67,12 @@ expect_admitted() { # expect_admitted <description> <image>
   FAILED=$((FAILED + 1))
 }
 
-expect_rejected() { # expect_rejected <description> <image> <message of the rule>
+expect_rejected() { # expect_rejected <in_pod|in_debug_container> <description> <image> <message of the rule>
+  local use="$1"
+  shift
   # Retried like above: a timeout also rejects the image, but not by the rule.
   for attempt in 1 2 3; do
-    if dry_run "$2"; then
+    if OUT="$("$use" "$2" 2>&1)"; then
       echo "FAIL - $1: $2 was admitted"
       FAILED=$((FAILED + 1))
       return 0
@@ -73,13 +88,39 @@ expect_rejected() { # expect_rejected <description> <image> <message of the rule
   FAILED=$((FAILED + 1))
 }
 
-expect_admitted "mirrored image by tag" "$ADMIT_IMAGE"
-expect_admitted "mirrored image by digest" "$REPO@$DIGEST"
-expect_rejected "image without Red Hat's SBOM attestation" "$REPO@$UNSIGNED_DIGEST" \
-  "The image has no SBOM attestation signed with a trusted Red Hat release key."
-expect_rejected "image with Red Hat's SBOM attestation but no VSA" "$REPO@$UNAPPROVED_DIGEST" \
-  "The image has no verification summary attestation signed by the verify-promote workflow on main."
-expect_admitted "image outside the mirror (policy does not apply)" "$CONTROL_IMAGE"
+check_images() { # check_images <in_pod|in_debug_container>
+  echo "== ${1//_/ }"
+  expect_admitted "$1" "mirrored image by tag" "$ADMIT_IMAGE"
+  expect_admitted "$1" "mirrored image by digest" "$REPO@$DIGEST"
+  expect_rejected "$1" "image without Red Hat's SBOM attestation" "$REPO@$UNSIGNED_DIGEST" \
+    "The image has no SBOM attestation signed with a trusted Red Hat release key."
+  expect_rejected "$1" "image with Red Hat's SBOM attestation but no VSA" "$REPO@$UNAPPROVED_DIGEST" \
+    "The image has no verification summary attestation signed by the verify-promote workflow on main."
+  expect_admitted "$1" "image outside the mirror (policy does not apply)" "$CONTROL_IMAGE"
+}
+
+check_images in_pod
+
+# Created after the first checks, when the policy webhook is known to answer
+trap 'kubectl delete pod "$DEBUG_POD" --ignore-not-found --wait=false > /dev/null' EXIT
+if ! kubectl create -f - << EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: $DEBUG_POD
+spec:
+  schedulingGates:
+    - name: policy-test/never-start
+  containers:
+    - name: main
+      image: $CONTROL_IMAGE
+EOF
+then
+  echo "Cannot create the pod for the debug container tests"
+  exit 1
+fi
+
+check_images in_debug_container
 
 if [ "$FAILED" -gt 0 ]; then
   echo "$FAILED admission check(s) failed"
