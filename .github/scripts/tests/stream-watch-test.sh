@@ -239,6 +239,21 @@ check "a missing variant of a mirrored stream is added" plan_has \
 check "a variant that is not usable upstream yet is left out and named" plan_has \
   '.add[] | select(.name == "go" and .stream == "1.28") | [.entries[].tag] == ["1.28"] and .unavailable == ["1.28-builder"]'
 
+# The catalog also gives the architectures as an object keyed by name.
+{
+  tag 1.28 1.28 default 128 false false '{"amd64": {}, "arm64": {}}'
+  tag 1.28 1.28-builder builder 1280 false false '{"amd64": {}}'
+  tag 1.27 1.27 default 127
+  tag 1.27 1.27-builder builder 1270
+  tag 1.26 1.26 default 126
+  tag 1.26 1.26-builder builder 1260
+} | catalog go
+"$WATCH" plan --images "$WORK/images.yaml" --catalog "$WORK/catalog" > "$WORK/plan.json"
+check "an architectures object with amd64 and arm64 is usable" plan_has \
+  '[.add[] | select(.name == "go") | .entries[].tag] == ["1.28"]'
+check "an architectures object with amd64 only is not usable" plan_has \
+  '[.add[] | select(.name == "go") | .unavailable[]] == ["1.28-builder"]'
+
 # --- apply ---
 ENTRIES="$(jq -nc --arg a "$REG/go:1.28@$(digest 128)" --arg b "$REG/go:1.28-builder@$(digest 1280)" \
   '[{name: "go", tag: "1.28", source: $a}, {name: "go", tag: "1.28-builder", source: $b}]')"

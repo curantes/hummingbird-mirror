@@ -119,7 +119,9 @@ case "$COMMAND" in
       def by_version: sort_by(.stream | split(".") | map(tonumber? // 0));
       def live: . != null and (.deprecated != true) and (.superseded != true);
       def usable: live and (.digest // "" | test("^sha256:[a-f0-9]{64}$"))
-        and ((.architectures // []) | (index("amd64") != null and index("arm64") != null));
+        # A list of names, or an object keyed by name
+        and ((.architectures // []) | (if type == "object" then keys else . end)
+          | (index("amd64") != null and index("arm64") != null));
 
       [ $mirrored | group_by(.name)[] | . as $entries | $entries[0].name as $name
         | ($catalog[$name].tags) as $tags
