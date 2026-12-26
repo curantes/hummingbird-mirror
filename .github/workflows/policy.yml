@@ -119,7 +119,7 @@ jobs:
 
       - name: Install Kyverno
         run: |
-          MIN="$(yq '.metadata.annotations."policies.kyverno.io/minversion"' "$POLICY_FILE")"
+          MIN="$(yq 'select(.kind == "ImageValidatingPolicy") | .metadata.annotations."policies.kyverno.io/minversion"' "$POLICY_FILE")"
           if [ "$(printf '%s\n' "$MIN" "${KYVERNO_VERSION#v}" | sort -V | head -n 1)" != "$MIN" ]; then
             echo "Kyverno $KYVERNO_VERSION is older than the policy's minimum version $MIN"
             exit 1

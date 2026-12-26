@@ -1,4 +1,20 @@
 # Needs Kyverno 1.20 or later (ImageValidatingPolicy, policies.kyverno.io/v1).
+---
+# Kyverno reports a policy as ready only if its reports controller may read
+# every matched resource, and by default it may not read this one. It can
+# already read pods, which hold the same data. First in the file, so that the
+# role exists when Kyverno checks the policy.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: verify-hummingbird-mirror:reports-controller
+  labels:
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["pods/ephemeralcontainers"]
+    verbs: ["get", "list", "watch"]
+---
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
@@ -16,12 +32,15 @@ spec:
   failurePolicy: Fail
   webhookConfiguration:
     timeoutSeconds: 30
+  # `kubectl debug` adds ephemeral containers through pods/ephemeralcontainers,
+  # which "pods" doesn't cover. Keep both in one rule: with a second rule,
+  # Kyverno no longer applies the policy to Deployments, Jobs and the like.
   matchConstraints:
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
-        resources: ["pods"]
+        resources: ["pods", "pods/ephemeralcontainers"]
   matchImageReferences:
     - glob: "ghcr.io/curantes/hummingbird-mirror/*"
   attestors:
