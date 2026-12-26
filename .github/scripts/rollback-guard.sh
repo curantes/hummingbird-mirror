@@ -2,13 +2,19 @@
 # Rollback guard for the mirror pipeline.
 #
 # A refresh must not replace the baseline, the digest the mirror serves, with
-# an older build. Nothing else catches that: an older build has a valid
-# signature, the right version stream and often no new findings, and
-# Renovate proposes whatever the upstream tag points at.
+# an older build or a lower version. Nothing else catches that: such an image
+# has a valid signature, the right version stream and often no new findings,
+# and Renovate proposes whatever the upstream tag points at.
 #
 # The build time is the label org.opencontainers.image.created, read from
 # `docker image inspect` output. The same time passes. A time that can't be
 # read fails, so it never reads as "not older".
+#
+# The version is the label org.opencontainers.image.version. It catches a new
+# build of older software, which a tag like etcd:3 accepts as the same stream.
+# The number it starts with is compared, so 3.7.6-rc1 counts as 3.7.6. A
+# baseline that doesn't start with a number (static has "latest") has nothing
+# to compare with and passes; such a new digest fails if the baseline has one.
 #
 # An intended rollback needs a line in the --allow file:
 #   <baseline digest> <new digest>  # reason
@@ -78,6 +84,19 @@ seconds() { # seconds <RFC 3339 time>
     && date -u -d "$1" +%s 2> /dev/null
 }
 
+# The number that the version label starts with, or nothing without one
+version() { # version <inspect.json>
+  jq -r '.[0].Config.Labels["org.opencontainers.image.version"]
+    | strings | match("^[0-9]+(\\.[0-9]+)*").string' "$1"
+}
+lower() { # lower <version> <version>: prints whether the first one is lower
+  jq -n --arg a "$1" --arg b "$2" '
+    [$a, $b] | map(split(".") | map(tonumber))
+    | (map(length) | max) as $n
+    | map(. + [range($n - length) | 0])
+    | .[0] < .[1]'
+}
+
 if ! NEW_TIME="$(created "$NEW")" || ! NEW_SECONDS="$(seconds "$NEW_TIME")"; then
   echo "$LABEL: cannot read the build time of the new digest $NEW_DIGEST" >&2
   exit 2
@@ -87,10 +106,33 @@ if ! BASELINE_TIME="$(created "$BASELINE")" || ! BASELINE_SECONDS="$(seconds "$B
   exit 2
 fi
 
+NEW_VERSION="$(version "$NEW")"
+BASELINE_VERSION="$(version "$BASELINE")"
+if [ -n "$BASELINE_VERSION" ] && [ -z "$NEW_VERSION" ]; then
+  echo "$LABEL: cannot read the version of the new digest $NEW_DIGEST; the mirrored one has $BASELINE_VERSION" >&2
+  exit 2
+fi
+# Assigned, not tested in the `if` below, so that a jq error ends the script
+LOWER=false
+if [ -n "$BASELINE_VERSION" ]; then
+  LOWER="$(lower "$NEW_VERSION" "$BASELINE_VERSION")"
+fi
+
+PROBLEM=""
 if [ "$NEW_SECONDS" -lt "$BASELINE_SECONDS" ]; then
-  report "FAIL, the new digest was built $NEW_TIME, before the mirrored one ($BASELINE_TIME)"
+  PROBLEM="the new digest was built $NEW_TIME, before the mirrored one ($BASELINE_TIME)"
+elif [ "$LOWER" = "true" ]; then
+  PROBLEM="the new digest has version $NEW_VERSION, lower than the mirrored one ($BASELINE_VERSION)"
+fi
+if [ -n "$PROBLEM" ]; then
+  report "FAIL, $PROBLEM"
   echo "If the rollback is intended, add this line to ${ALLOW:-the allow file}:"
   echo "  $BASELINE_DIGEST $NEW_DIGEST  # <reason>"
   exit 1
 fi
 echo "$LABEL: PASS, built $NEW_TIME, not before the mirrored digest ($BASELINE_TIME)"
+if [ -n "$BASELINE_VERSION" ]; then
+  echo "$LABEL: PASS, version $NEW_VERSION, not lower than the mirrored one ($BASELINE_VERSION)"
+else
+  echo "$LABEL: versions not compared, the mirrored digest has no version number"
+fi

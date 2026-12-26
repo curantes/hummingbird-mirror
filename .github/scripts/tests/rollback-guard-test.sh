@@ -13,9 +13,10 @@ OLD="sha256:$(printf '%064d' 1)"
 NEW="sha256:$(printf '%064d' 2)"
 OTHER="sha256:$(printf '%064d' 3)"
 
-# image <file> <created label>: what `docker image inspect` prints
+# image <file> <created label> [version label]: what `docker image inspect` prints
 image() {
-  jq -n --arg t "$2" '[{Config: {Labels: {"org.opencontainers.image.created": $t}}}]' > "$WORK/$1"
+  jq -n --arg t "$2" --arg v "${3-3.7.5}" \
+    '[{Config: {Labels: {"org.opencontainers.image.created": $t, "org.opencontainers.image.version": $v}}}]' > "$WORK/$1"
 }
 fail() {
   echo "FAIL - $1"
@@ -77,6 +78,40 @@ for bad in empty-time relative date-only impossible no-label null-labels number 
   run "new digest with $bad is an error" 2 "$bad" early
   run "baseline with $bad is an error" 2 late "$bad"
 done
+
+# --- the version, each time with a later build time ---
+# versions <description> <expected exit code> <new version> <baseline version> [arguments...]
+versions() {
+  local desc="$1" want="$2"
+  image new-version 2026-11-21T21:20:04Z "$3"
+  image old-version 2026-11-21T17:14:53Z "$4"
+  shift 4
+  run "$desc" "$want" new-version old-version "$@"
+}
+versions "a higher patch version passes" 0 3.7.6 3.7.5
+versions "a higher minor version passes" 0 3.8.0 3.7.5
+versions "versions are compared as numbers" 0 1.100.0 1.99.1
+versions "a missing component counts as zero" 0 2.43 2.43.0
+versions "a lower minor version fails" 1 3.6.14 3.7.5
+output_has "3.6.14"
+output_has "$OLD $NEW"
+versions "a lower patch version fails" 1 3.7.4 3.7.5
+versions "a lower version with more digits fails" 1 1.99.10 1.100.0
+versions "a version with fewer components can be lower" 1 2.43 2.43.1
+versions "images without a version number are not compared" 0 latest latest
+versions "a version number after none passes" 0 3.7.5 latest
+versions "a release after its pre-release passes" 0 3.7.6 3.7.6-rc1
+versions "a pre-release of a higher version passes" 0 3.7.6-rc1 3.7.5
+versions "a lower version after a pre-release fails" 1 3.6.14 3.7.6-rc1
+versions "a pre-release of a lower version fails" 1 3.6.14rc1 3.7.5
+for bad in "" latest v3.7.6 rc1-3.7.6; do
+  versions "version '$bad' after a version number is an error" 2 "$bad" 3.7.5
+done
+jq 'del(.[0].Config.Labels["org.opencontainers.image.version"])' "$WORK/late" > "$WORK/no-version"
+run "a missing version after a version number is an error" 2 no-version early
+run "a version number after a missing one passes" 0 year-later no-version
+echo "$OLD $NEW  # upstream withdrew 3.7.5" > "$WORK/allowed-version"
+versions "an allowed step to a lower version passes" 0 3.7.4 3.7.5 --allow "$WORK/allowed-version"
 
 # --- the override allows exactly one step ---
 echo "$OLD $NEW  # upstream withdrew the build" > "$WORK/allowed"
