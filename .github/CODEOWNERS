@@ -6,8 +6,8 @@
 # requests a review from the owner on every PR that touches an owned path,
 # and Renovate automerges dozens of digest refreshes a day, so each one
 # notified the owner. Renovate requests a review itself when the checks of a
-# refresh fail (`reviewers` in renovate.json5), and the Streams
-# workflow does for the PRs it opens.
+# refresh fail (`reviewers` in the preset renovate.json5 extends), and the
+# Streams workflow does for the PRs it opens.
 /.github/ @curantes
 /policy/  @curantes
 /tests/   @curantes
