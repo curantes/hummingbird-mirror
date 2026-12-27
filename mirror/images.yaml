@@ -23,7 +23,7 @@ images:
 
   # --- Programming Languages & Runtimes ---
   - name: go
-    source: registry.access.redhat.com/hi/go:1.26@sha256:0a1eb1597e9105c99405d61bfb7f7f0cd6b479ac4e4e60c516d207692cf61638
+    source: registry.access.redhat.com/hi/go:1.26@sha256:fc6f53a899ac589fbb1f98d47ab99a2f4392d54e91169eab00c488e55919b742
   - name: go
     source: registry.access.redhat.com/hi/go:1.26-builder@sha256:084e3401e72104aa898e411c3da41ee61b8a50262238f20e4af09768f56575d3
   - name: go
