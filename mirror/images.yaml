@@ -16,7 +16,7 @@
 images:
   # --- Operating System ---
   - name: core-runtime
-    source: registry.access.redhat.com/hi/core-runtime:latest@sha256:0f784c962efe617084b41960851e6b897c07579e87234e4580954fc48da591a9
+    source: registry.access.redhat.com/hi/core-runtime:latest@sha256:d292dd0749d61c4c87bdaeac634ac3a7bdcde95fb1f394e8902ba325af523b19
 
   - name: static
     source: registry.access.redhat.com/hi/static:latest@sha256:a40de62106cb9a119a7877dd1ebfa91ba7a3e6f1b300ee6cb299eaa48e348d3d
