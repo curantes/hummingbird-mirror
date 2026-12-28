@@ -198,7 +198,7 @@ Every run that checks entries ends with a `Mirror Report` job. Its summary has o
 
 Each job uploads a small JSON report ([`job-report.sh`](.github/scripts/job-report.sh)), and [`mirror-report.sh`](.github/scripts/mirror-report.sh) renders them. The report is informational and separate from the required `Mirror Result` check, and the promotion never reads it.
 
-Renovate keeps the digests in `mirror/images.yaml` current. It only refreshes digests and never moves an entry to another stream. Each entry gets its own PR, which merges automatically once the checks pass, so an image that fails doesn't hold back the others. Updates to the actions and tools the workflows use arrive as one PR a week and are not merged automatically: the VSA is trusted because `verify-promote.yml` on `main` signs it, so those changes get a review.
+Renovate keeps the digests in `mirror/images.yaml` current. It only refreshes digests and never moves an entry to another stream. Each entry gets its own PR, which merges automatically once the checks pass, so an image that fails doesn't hold back the others. Updates to the actions and tools the workflows use arrive as one PR a week and are not merged automatically: the VSA is trusted because `verify-promote.yml` on `main` signs it, so those changes get a review. The settings all my repositories share come from a [preset](https://github.com/curantes/.github/blob/main/renovate-config.json); automerge is decided here.
 
 ### Upstream Keys
 
@@ -251,7 +251,7 @@ A request to add a debug container covers the whole pod. If a pod is older than 
 
 ## Running Tests Locally
 
-The tools come from [`flake.nix`](flake.nix): run `nix develop`, or with nix-direnv `direnv allow` and then `nix-direnv-reload` if your direnv doesn't load it by itself. `nix flake check` runs the linters and the script tests.
+The tools come from [`flake.nix`](flake.nix): run `nix develop`, or with nix-direnv `direnv allow` and then `nix-direnv-reload` if your direnv doesn't load it by itself. `nix flake check` runs the linters, `renovate-config-validator` and the script tests.
 
 ```bash
 CONTAINER_ENGINE=podman tests/openjdk/test.sh registry.access.redhat.com/hi/openjdk:25-runtime 25-runtime

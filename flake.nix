@@ -15,6 +15,7 @@
       # What the checks run, in the dev shell too.
       linters = pkgs: [
         pkgs.actionlint
+        pkgs.renovate
         pkgs.shellcheck
         pkgs.zizmor
       ];
@@ -40,8 +41,9 @@
         };
       });
 
-      # The Lint workflow's checks and the script tests that need no
-      # network. zizmor runs offline here, CI also does its online audits.
+      # The Lint workflow's checks, the Renovate config and the script tests
+      # that need no network. zizmor runs offline here, CI also does its
+      # online audits.
       checks = forAllSystems (pkgs: {
         lint = pkgs.runCommand "lint" { nativeBuildInputs = linters pkgs; } ''
           cp -r ${self} src
@@ -53,6 +55,8 @@
           actionlint
           find .github tests -type f -name '*.sh' -exec shellcheck {} +
           zizmor --offline .github/
+          # Doesn't check that the presets in `extends` exist: no network.
+          HOME=$TMPDIR renovate-config-validator --strict --no-global .github/renovate.json5
           touch $out
         '';
 
