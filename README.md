@@ -157,7 +157,7 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
    - on a refresh, the rollback guard described below
    - a Grype scan and the vulnerability gate described below
 3. **Promote** (on `main` only: manual runs, and pushes and scheduled runs for entries whose stream tag doesn't point at the pinned digest yet):
-   1. Copy the image by digest with `regctl image copy --referrers`, plus the upstream cosign `.sig`/`.att`/`.sbom` tags. This keeps their Sigstore bundle referrers, including the SBOM attestation that cosign 3 verifies.
+   1. Copy the image by digest with `regctl image copy --referrers`, plus the upstream cosign `.sig` tag. This keeps their Sigstore bundle referrers, including the SBOM attestation that cosign 3 verifies. The upstream `.att` and `.sbom` tags are not copied, because nothing here verifies them.
    2. Re-verify the copy against the Red Hat release key.
    3. Attest a VSA (`https://slsa.dev/verification_summary/v1`).
    4. Only then move the tags.
@@ -184,7 +184,7 @@ The weekly run reports the findings of approved digests without failing on them.
 
 ### Rollback Guard
 
-Upstream tags can move back to an older build or version, and Renovate proposes whatever they point at. A refresh therefore fails when its `org.opencontainers.image.created` label is earlier than that of the baseline, on either architecture, or when either label can't be read. It also fails when its `org.opencontainers.image.version` label is lower than that of the baseline, or doesn't start with a number while the baseline's does. The logic lives in [`.github/scripts/rollback-guard.sh`](.github/scripts/rollback-guard.sh).
+Upstream tags can move back to an older build or version, and Renovate proposes whatever they point at. A refresh therefore fails when its `org.opencontainers.image.created` label is earlier than that of the baseline, on either architecture, or when either label can't be read. It also fails when its `org.opencontainers.image.version` label is lower than that of the baseline, or doesn't start with a number while the baseline's does. The logic lives in [`.github/scripts/rollback-guard.sh`](.github/scripts/rollback-guard.sh). The promotion reads the stream tag again before it signs, and stops when the tag can't be read or isn't the baseline the checks used.
 
 To roll back on purpose, add a line to [`mirror/allowed-rollbacks.txt`](mirror/allowed-rollbacks.txt) in the PR that changes the digest, and remove it once the rollback is promoted:
 

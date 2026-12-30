@@ -118,8 +118,10 @@ jobs:
               continue
             fi
             BRANCH="streams/$NAME-$STREAM"
-            LAST="$(gh pr list --head "$BRANCH" --state all --json number,state \
-              --jq 'sort_by(.number) | last | select(. != null) | "\(.number) \(.state)"' < /dev/null)"
+            # --head matches the branch name in forks too, and anyone can open
+            # and close such a PR.
+            LAST="$(gh pr list --head "$BRANCH" --state all --limit 1000 --json number,state,isCrossRepository \
+              --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | last | select(. != null) | "\(.number) \(.state)"' < /dev/null)"
             NUMBER="${LAST%% *}"
             STATE="${LAST##* }"
 

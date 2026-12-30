@@ -75,9 +75,8 @@
     {
       // The VSA is trusted because verify-promote.yml on main signs it, so
       // changes to the actions and tools the mirror workflows run need a
-      // human review. The other workflows get one too: the Policy workflow
-      // that tests a new Kyverno or kind is not a required check, and the
-      // updates share one PR anyway. After the rule above: later rules win.
+      // human review. The other workflows get one too, because the updates
+      // share one PR. After the rule above: later rules win.
       "matchFileNames": [".github/workflows/**"],
       "automerge": false
     },

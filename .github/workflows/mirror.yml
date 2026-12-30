@@ -131,13 +131,21 @@ jobs:
               || echo '{}')"
           fi
           baseline() {
-            local name="$1" tag="$2"
-            if regctl image digest "$MIRROR/$name:$tag" < /dev/null 2> /dev/null; then
-              return 0
-            fi
+            local name="$1" tag="$2" attempt err="$RUNNER_TEMP/baseline.err"
+            for attempt in 1 2 3; do
+              if regctl image digest "$MIRROR/$name:$tag" < /dev/null 2> "$err"; then
+                return 0
+              fi
+              # Only other errors, such as a 502, can pass.
+              if grep -qE '\[http 404\]|unauthorized' "$err"; then break; fi
+              if [ "$attempt" -lt 3 ]; then sleep 2; fi
+            done
+            echo "::warning::No baseline read for $name:$tag: $(head -n 1 "$err")" >&2
             # The tag can't be read. If the repository can be listed, the
             # tag doesn't exist: no baseline. Otherwise the package is new
             # or the anonymous read failed, so PRs use the base commit.
+            # Other events can't tell the two apart here; the promote job
+            # confirms the baseline once the package exists.
             if [ "$GITHUB_EVENT_NAME" = "pull_request" ] \
                 && ! regctl tag ls "$MIRROR/$name" < /dev/null > /dev/null 2>&1; then
               jq -r --arg k "$name:$tag" '.[$k] // ""' <<< "$BASE_DIGESTS"
@@ -189,6 +197,9 @@ jobs:
 
       - name: Test the Upstream Key Verification
         run: .github/scripts/tests/verify-upstream-test.sh
+
+      - name: Test the Mirror Baseline Lookup
+        run: .github/scripts/tests/mirror-baseline-test.sh
 
       - name: Test the Retry Wrapper
         run: .github/scripts/tests/retry-test.sh
