@@ -157,7 +157,7 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
    - on a refresh, the rollback guard described below
    - a Grype scan and the vulnerability gate described below
 3. **Promote** (on `main` only: manual runs, and pushes and scheduled runs for entries whose stream tag doesn't point at the pinned digest yet):
-   1. Copy the image by digest with `regctl image copy --referrers`, plus the upstream cosign `.sig` tag. This keeps their Sigstore bundle referrers, including the SBOM attestation that cosign 3 verifies. The upstream `.att` and `.sbom` tags are not copied, because nothing here verifies them.
+   1. Copy the image by digest, plus what upstream signed with one of its keys: the attestations of the index and its platform images ([`copy-attestations.sh`](.github/scripts/copy-attestations.sh)) and the signatures in the cosign `.sig` tag ([`copy-signature.sh`](.github/scripts/copy-signature.sh)). Everything else attached to the image is left behind with a warning. The one exception is the time and position in a signature's log entry, which only Red Hat's own log could confirm. The upstream `.att` and `.sbom` tags are not copied, because nothing here verifies them.
    2. Re-verify the copy against the Red Hat release key.
    3. Attest a VSA (`https://slsa.dev/verification_summary/v1`).
    4. Only then move the tags.

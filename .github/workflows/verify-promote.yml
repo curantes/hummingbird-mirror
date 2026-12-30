@@ -502,15 +502,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Red Hat's SBOM attestation is a Sigstore bundle linked as an OCI
-      # referrer. Upstream also carries a stale `sha256-<digest>` referrers
-      # fallback tag without that bundle, so --digest-tags must not be used:
-      # on registries without the referrers API (GHCR) it would overwrite the
-      # index. Copy referrers, then only the cosign .sig tag, which the next
-      # step verifies. The .att and .sbom tags stay behind: nothing verifies
-      # them, and the signed SBOM attestation is one of the referrers.
-      # --force-recursive repairs an index left incomplete by earlier copies;
-      # regctl may then exit non-zero on unrelated upstream junk tags, so the
-      # next step's verification is the gate, not regctl's exit code.
+      # referrer, its signatures are under a `sha256-<digest>.sig` tag. Anyone
+      # who can push to the upstream repository can add to both, so
+      # `--referrers` must not be used, nor the .sig tag copied as it is: the
+      # scripts copy only what is signed with an upstream key. Nor must
+      # --digest-tags: upstream also carries a stale `sha256-<digest>`
+      # referrers fallback tag without that bundle, and on registries without
+      # the referrers API (GHCR) it would overwrite the index. The .att and
+      # .sbom tags stay behind: nothing verifies them.
+      # --force-recursive repairs an image left incomplete by earlier copies.
       - name: Copy Image with Signatures and Attestations
         id: copy-image
         run: |
@@ -524,17 +524,11 @@ jobs:
               sleep $((attempt * 15))
             done
           }
-          # Once the image itself is on the mirror, remaining errors concern
-          # referrers, which the verification step repairs.
-          copied() { regctl image digest "$MIRROR_IMAGE@$DIGEST" > /dev/null 2>&1; }
-          copy_image() {
-            regctl image copy --referrers --force-recursive "$REF" "$MIRROR_IMAGE@$DIGEST" && return 0
-            copied || return 1
-            echo "::warning::regctl reported errors while copying referrers; relying on verification"
-          }
-          retry copy_image || { echo "Image copy failed after 3 attempts"; exit 1; }
-          HEX="${DIGEST#sha256:}"
-          retry regctl image copy "${REF%@*}:sha256-$HEX.sig" "$MIRROR_IMAGE:sha256-$HEX.sig"
+          retry regctl image copy --force-recursive "$REF" "$MIRROR_IMAGE@$DIGEST"
+          # The next step decides whether the mirrored copy has what it needs.
+          retry .github/scripts/copy-attestations.sh "$REF" "$MIRROR_IMAGE" "$UPSTREAM_KEYS" \
+            || echo "::warning::Some upstream attestations could not be copied"
+          retry .github/scripts/copy-signature.sh "$REF" "$MIRROR_IMAGE" "$UPSTREAM_KEYS"
 
       - name: Verify Mirrored Copy
         id: verify-mirrored-copy
@@ -554,7 +548,7 @@ jobs:
             fi
             echo "::warning::SBOM attestation missing on mirror (attempt $attempt); repairing referrers"
             sleep $((attempt * 10))
-            regctl image copy --referrers --force-recursive "$REF" "$MIRROR_IMAGE@$DIGEST" || true
+            .github/scripts/copy-attestations.sh "$REF" "$MIRROR_IMAGE" "$UPSTREAM_KEYS" || true
           done
           .github/scripts/verify-upstream.sh sbom "$MIRROR_IMAGE@$DIGEST" "$UPSTREAM_KEYS"
 

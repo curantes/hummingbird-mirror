@@ -198,6 +198,12 @@ jobs:
       - name: Test the Upstream Key Verification
         run: .github/scripts/tests/verify-upstream-test.sh
 
+      - name: Test the Attestation Copy
+        run: .github/scripts/tests/copy-attestations-test.sh
+
+      - name: Test the Signature Copy
+        run: .github/scripts/tests/copy-signature-test.sh
+
       - name: Test the Mirror Baseline Lookup
         run: .github/scripts/tests/mirror-baseline-test.sh
 
