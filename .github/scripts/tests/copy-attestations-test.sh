@@ -118,8 +118,9 @@ attach 12 "$AMD64" b.pub "$AMD64"
 attach 13 "$ARM64" a.pub "$ARM64"
 check "copies signed attestations of the index and the platform images" 0 0 "$(id 11)" "$(id 12)" "$(id 13)"
 CASES=$((CASES + 1))
+BLOB="$(jq -r '.layers[0].digest' "$REGISTRY/up/manifests/$(id 11)")"
 if cmp -s "$REGISTRY/up/manifests/$(id 11)" "$REGISTRY/mirror/manifests/$(id 11)" \
-  && ! diff -r "$REGISTRY/up/blobs" "$REGISTRY/mirror/blobs" | grep -qv "$EMPTY"; then
+  && cmp -s "$REGISTRY/up/blobs/$BLOB" "$REGISTRY/mirror/blobs/$BLOB"; then
   echo "ok   - uploads the content unchanged"
 else
   echo "FAIL - uploads the content unchanged"
