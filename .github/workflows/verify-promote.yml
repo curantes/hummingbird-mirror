@@ -65,6 +65,7 @@ jobs:
       contents: read
     outputs:
       ref: ${{ steps.source-reference.outputs.ref }}
+      name-tag: ${{ steps.source-reference.outputs.name-tag }}
       digest: ${{ steps.source-reference.outputs.digest }}
       tag: ${{ steps.source-reference.outputs.tag }}
       mode: ${{ steps.source-reference.outputs.mode }}
@@ -110,6 +111,7 @@ jobs:
           echo "Gate mode: $MODE (baseline: ${BASELINE:-none})"
           {
             echo "ref=$REPO@$DIGEST"
+            echo "name-tag=$NAME_TAG"
             echo "digest=$DIGEST"
             echo "tag=$TAG"
             echo "mode=$MODE"
@@ -125,6 +127,7 @@ jobs:
         id: upstream-signature
         env:
           REF: ${{ steps.source-reference.outputs.ref }}
+          NAME_TAG: ${{ steps.source-reference.outputs.name-tag }}
         run: |
           # A platform-manifest pin would silently drop the other architectures.
           # Not piped into jq, which would hide a failed inspect.
@@ -134,7 +137,7 @@ jobs:
             echo "Source must be a multi-arch index with amd64 and arm64 (got: '${ARCHS:-single manifest}')"
             exit 1
           fi
-          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$REF" "$UPSTREAM_KEYS"
+          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$REF" "$UPSTREAM_KEYS" "$NAME_TAG"
           .github/scripts/retry.sh .github/scripts/verify-upstream.sh sbom "$REF" "$UPSTREAM_KEYS"
 
       # Guards against a digest that belongs to another stream (e.g. go:1.26
@@ -156,6 +159,12 @@ jobs:
             VERSION="$(jq -r '.Labels["org.opencontainers.image.version"] // ""' <<< "$INSPECT")"
             if [[ "$VERSION" != "$STREAM."* ]]; then
               echo "Upstream version '$VERSION' does not belong to stream $STREAM"
+              exit 1
+            fi
+            # The version becomes a mirror tag and a step output: no line
+            # breaks, and no suffix that names another variant's tag.
+            if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)+(-?(a|b|alpha|beta|rc)\.?[0-9]+)?$ ]]; then
+              printf 'Unexpected format of the upstream version: %q\n' "$VERSION"
               exit 1
             fi
           fi
@@ -440,7 +449,14 @@ jobs:
   promote:
     name: Promote to Mirror
     needs: [verify, test-scan]
-    if: inputs.promote && github.ref == 'refs/heads/main'
+    # Any repository can call this workflow, and Sigstore names the called
+    # workflow as the signer, not the caller. Without the repository check,
+    # a caller could sign a VSA with this identity after running its own
+    # scripts instead of ours. This is the only job that may sign.
+    if: >-
+      inputs.promote
+      && github.repository == 'curantes/hummingbird-mirror'
+      && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -450,6 +466,7 @@ jobs:
       attestations: write  # Record the VSA
     env:
       REF: ${{ needs.verify.outputs.ref }}
+      NAME_TAG: ${{ needs.verify.outputs.name-tag }}
       DIGEST: ${{ needs.verify.outputs.digest }}
       TAG: ${{ needs.verify.outputs.tag }}
       MODE: ${{ needs.verify.outputs.mode }}
@@ -488,7 +505,9 @@ jobs:
       # referrer. Upstream also carries a stale `sha256-<digest>` referrers
       # fallback tag without that bundle, so --digest-tags must not be used:
       # on registries without the referrers API (GHCR) it would overwrite the
-      # index. Copy referrers, then only the cosign .sig/.att/.sbom tags.
+      # index. Copy referrers, then only the cosign .sig tag, which the next
+      # step verifies. The .att and .sbom tags stay behind: nothing verifies
+      # them, and the signed SBOM attestation is one of the referrers.
       # --force-recursive repairs an index left incomplete by earlier copies;
       # regctl may then exit non-zero on unrelated upstream junk tags, so the
       # next step's verification is the gate, not regctl's exit code.
@@ -515,11 +534,7 @@ jobs:
           }
           retry copy_image || { echo "Image copy failed after 3 attempts"; exit 1; }
           HEX="${DIGEST#sha256:}"
-          for suffix in sig att sbom; do
-            if regctl image digest "${REF%@*}:sha256-$HEX.$suffix" > /dev/null 2>&1; then
-              retry regctl image copy "${REF%@*}:sha256-$HEX.$suffix" "$MIRROR_IMAGE:sha256-$HEX.$suffix"
-            fi
-          done
+          retry regctl image copy "${REF%@*}:sha256-$HEX.sig" "$MIRROR_IMAGE:sha256-$HEX.sig"
 
       - name: Verify Mirrored Copy
         id: verify-mirrored-copy
@@ -529,7 +544,7 @@ jobs:
             echo "Digest changed during copy: $MIRRORED != $DIGEST"
             exit 1
           fi
-          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$MIRROR_IMAGE@$DIGEST" "$UPSTREAM_KEYS"
+          .github/scripts/retry.sh .github/scripts/verify-upstream.sh signature "$MIRROR_IMAGE@$DIGEST" "$UPSTREAM_KEYS" "$NAME_TAG"
           # GHCR updates the referrers fallback index read-modify-write and can
           # serve a stale index, occasionally dropping the bundle; repair and retry.
           for attempt in 1 2 3; do
@@ -557,6 +572,23 @@ jobs:
           else
             echo "approved=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # The gate mode and the rollback guard depend on the baseline from the
+      # plan job, which sees no baseline when a read fails. The copy above
+      # created the package if it was new, so here a missing tag can be told
+      # from an unreadable one. When a failed job is run again, the tag may
+      # already point at the digest, which then has an approval.
+      - name: Confirm Baseline
+        id: confirm-baseline
+        env:
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          CURRENT="$(.github/scripts/mirror-baseline.sh "$MIRROR_IMAGE" "$TAG")"
+          if [ "$CURRENT" != "$BASELINE" ] && ! { [ "$CURRENT" = "$DIGEST" ] && [ "$APPROVED" = "true" ]; }; then
+            echo "::error::$MIRROR_IMAGE:$TAG points at ${CURRENT:-nothing}, but the checks ran against ${BASELINE:-no baseline}; start a new run"
+            exit 1
+          fi
+          echo "Baseline confirmed: ${CURRENT:-none}"
 
       # By exact name, one per architecture. A pattern such as
       # `gate-php-8.5-*` also matches `gate-php-8.5-builder-amd64`, and the

@@ -15,24 +15,34 @@
 # it read the .sig tag. Cosign 3.1.7 deprecates that flag, so a release
 # without it needs another way to check these signatures.
 #
+# A signature proves that upstream signed the digest, not for which image:
+# the key signs all of them, and cosign doesn't compare the signed name with
+# the reference. With <signed name> (<repo>:<tag>), the signature must also
+# name that image. Upstream signs every tag of an image, so this catches a
+# tag that points at another image or variant. The mirrored copy still
+# carries the upstream name.
+#
 # Exit codes: 0 verified, 1 no key verifies, 2 usage error or no keys.
 set -euo pipefail
 
 usage() {
-  echo "Usage: verify-upstream.sh <signature|sbom> <image reference> [keys directory]" >&2
+  echo "Usage: verify-upstream.sh <signature|sbom> <image reference> [keys directory] [signed name]" >&2
   exit 2
 }
 
-[ $# -ge 2 ] && [ $# -le 3 ] || usage
+[ $# -ge 2 ] && [ $# -le 4 ] || usage
 WHAT="$1"
 REF="$2"
 KEYS_DIR="${3:-policy/keys}"
+SIGNED_NAME="${4:-}"
 
 case "$WHAT" in
   signature) CMD=(cosign verify --new-bundle-format=false) ;;
   sbom) CMD=(cosign verify-attestation --type spdx) ;;
   *) usage ;;
 esac
+# Only the signature payload has a name.
+if [ -n "$SIGNED_NAME" ] && [ "$WHAT" != "signature" ]; then usage; fi
 
 shopt -s nullglob
 KEYS=("$KEYS_DIR"/*.pub)
@@ -44,8 +54,13 @@ fi
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 for key in "${KEYS[@]}"; do
-  if "${CMD[@]}" --key "$key" --insecure-ignore-tlog "$REF" > /dev/null 2>> "$LOG"; then
-    echo "Upstream $WHAT of $REF verifies with $key"
+  if PAYLOAD="$("${CMD[@]}" --key "$key" --insecure-ignore-tlog "$REF" 2>> "$LOG")"; then
+    if [ -n "$SIGNED_NAME" ] && ! jq -e --arg name "$SIGNED_NAME" \
+        'any(.[]; .critical.identity["docker-reference"] == $name)' <<< "$PAYLOAD" > /dev/null 2>> "$LOG"; then
+      echo "--- signed with $key, but not as $SIGNED_NAME" >> "$LOG"
+      continue
+    fi
+    echo "Upstream $WHAT of $REF${SIGNED_NAME:+ as $SIGNED_NAME} verifies with $key"
     exit 0
   fi
   echo "--- not verified with $key" >> "$LOG"
