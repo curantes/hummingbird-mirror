@@ -5,6 +5,8 @@
 #   - images under the same path are rejected, each by the rule it breaks:
 #     one without any attestation, and one with Red Hat's but without a VSA
 #   - an image outside the mirror is not affected by the policy
+#   - a VSA signed by a run in another repository is rejected. We have no such
+#     VSA, so a copy of the policy that expects another repository checks ours.
 # The images are tested in a new pod and as a debug container (an ephemeral
 # container, as `kubectl debug` adds it) in an existing one. The existing pod
 # is created for real, but a scheduling gate keeps it from starting.
@@ -37,9 +39,15 @@ done
 
 FAILED=0
 DEBUG_POD=policy-test-debug
+# Name of the policy copy that expects another repository, and of the only
+# namespace it applies to
+OTHER_REPO=policy-test-other-repo
 # The ways to use an image, as server-side dry runs
 in_pod() { # in_pod <image>
   kubectl run policy-test --image="$1" --restart=Never --dry-run=server -o name
+}
+in_other_repo_namespace() { # in_other_repo_namespace <image>
+  kubectl run policy-test --namespace "$OTHER_REPO" --image="$1" --restart=Never --dry-run=server -o name
 }
 in_debug_container() { # in_debug_container <image>
   # The request `kubectl debug` sends; that command has no dry run.
@@ -102,7 +110,12 @@ check_images() { # check_images <in_pod|in_debug_container>
 check_images in_pod
 
 # Created after the first checks, when the policy webhook is known to answer
-trap 'kubectl delete pod "$DEBUG_POD" --ignore-not-found --wait=false > /dev/null' EXIT
+cleanup() {
+  kubectl delete pod "$DEBUG_POD" --ignore-not-found --wait=false > /dev/null
+  kubectl delete imagevalidatingpolicy "$OTHER_REPO" --ignore-not-found --wait=false > /dev/null
+  kubectl delete namespace "$OTHER_REPO" --ignore-not-found --wait=false > /dev/null
+}
+trap cleanup EXIT
 if ! kubectl create -f - << EOF
 apiVersion: v1
 kind: Pod
@@ -121,6 +134,32 @@ then
 fi
 
 check_images in_debug_container
+
+echo "== signing repository"
+# Fails if the policy has no repository to replace.
+if ! kubectl create namespace "$OTHER_REPO" \
+  || ! kubectl get imagevalidatingpolicy "$POLICY" -o json \
+    | jq --arg name "$OTHER_REPO" '
+        {apiVersion, kind, metadata: {name: $name}, spec}
+        | .spec.matchConstraints.namespaceSelector = {matchLabels: {"kubernetes.io/metadata.name": $name}}
+        | (.spec.attestors[] | select(.name == "mirrorWorkflow") | .cosign.keyless.additionalExtensions.githubWorkflowRepository)
+          |= (if . then "example/other-repo" else error("the policy does not check the repository") end)' \
+    | kubectl create -f - \
+  || ! kubectl wait --for='jsonpath={.status.conditionStatus.ready}=true' --timeout=120s "imagevalidatingpolicy/$OTHER_REPO"
+then
+  echo "FAIL - cannot create the policy copy that expects another repository"
+  FAILED=$((FAILED + 1))
+else
+  # The API server takes a moment to use a new webhook and admits the image
+  # until then. Wait up to two minutes; if it is still admitted after that,
+  # the check below fails.
+  for _ in $(seq 1 24); do
+    in_other_repo_namespace "$REPO@$DIGEST" > /dev/null 2>&1 || break
+    sleep 5
+  done
+  POLICY="$OTHER_REPO" expect_rejected in_other_repo_namespace "VSA signed by a run in another repository" "$REPO@$DIGEST" \
+    "The image has no verification summary attestation signed by the verify-promote workflow on main."
+fi
 
 if [ "$FAILED" -gt 0 ]; then
   echo "$FAILED admission check(s) failed"

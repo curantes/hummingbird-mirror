@@ -69,13 +69,17 @@ spec:
         ctlog:
           insecureIgnoreTlog: true
           insecureIgnoreSCT: true
-    # Our approval is signed keyless by the verify-promote workflow on main
+    # Our approval is signed keyless by the verify-promote workflow on main.
+    # The subject names only the reusable workflow, which another repository
+    # could call, so the repository that ran it must be ours as well.
     - name: mirrorWorkflow
       cosign:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
               subject: "https://github.com/curantes/hummingbird-mirror/.github/workflows/verify-promote.yml@refs/heads/main"
+          additionalExtensions:
+            githubWorkflowRepository: curantes/hummingbird-mirror
         ctlog:
           url: https://rekor.sigstore.dev
   attestations:
